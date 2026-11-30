@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import api from "../api";
-import AccordionGallery from "../components/AccordionGallery";
 import AnimatedList from "../components/AnimatedList";
 import DarkVeil from "../components/DarkVeil";
+import DepthCarousel from "../components/DepthCarousel";
 import Folder from "../components/Folder";
 import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
@@ -16,8 +16,7 @@ const API_ORIGIN = (
 const resolveAssetUrl = (rawUrl) => {
   if (!rawUrl || typeof rawUrl !== "string") return "";
   const trimmed = rawUrl.trim();
-  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:"))
-    return trimmed;
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(trimmed)) {
     return trimmed.replace(
       /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i,
@@ -211,7 +210,6 @@ const smoothScrollToY = (targetY, duration = 750) => {
 
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
-  const projectScrollRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -225,9 +223,9 @@ export default function Portfolio({ currentRoute }) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
   const [heroInView, setHeroInView] = useState(true);
 
-  // SEO Metadata & JSON-LD Schema
   useEffect(() => {
-    document.title = "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
+    document.title =
+      "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
 
     let metaDesc = document.querySelector('meta[name="description"]');
     if (!metaDesc) {
@@ -290,7 +288,6 @@ export default function Portfolio({ currentRoute }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Pantau visibilitas Hero: jeda beban 3D Lanyard saat layar sudah scroll ke bawah
   useEffect(() => {
     const el = heroRef.current;
     if (!el) return;
@@ -302,7 +299,6 @@ export default function Portfolio({ currentRoute }) {
     return () => obs.disconnect();
   }, []);
 
-  // Ambil data database secara paralel
   useEffect(() => {
     Promise.allSettled([
       api.get("/skills"),
@@ -316,9 +312,7 @@ export default function Portfolio({ currentRoute }) {
         setCertificates(certsRes.value.data?.data || certsRes.value.data || []);
       }
       if (projectsRes.status === "fulfilled") {
-        setProjects(
-          projectsRes.value.data?.data || projectsRes.value.data || [],
-        );
+        setProjects(projectsRes.value.data?.data || projectsRes.value.data || []);
       }
     });
   }, []);
@@ -353,10 +347,7 @@ export default function Portfolio({ currentRoute }) {
     if (!aosElements.length) return;
 
     aosElements.forEach((el) => {
-      const delay = Math.min(
-        Number(el.getAttribute("data-aos-delay") || 0),
-        320,
-      );
+      const delay = Math.min(Number(el.getAttribute("data-aos-delay") || 0), 320);
       el.style.setProperty("--aos-delay", `${delay}ms`);
     });
 
@@ -459,16 +450,6 @@ export default function Portfolio({ currentRoute }) {
     setTimeout(() => setTersalin(false), 2200);
   };
 
-  const scrollProjectsBy = (dir) => {
-    const el = projectScrollRef.current;
-    if (!el) return;
-    const step = Math.max(260, el.clientWidth * 0.75);
-    el.scrollBy({
-      left: dir === "left" ? -step : step,
-      behavior: "smooth",
-    });
-  };
-
   const folderCertItems = useMemo(
     () =>
       certificates.slice(0, 6).map((cert) => {
@@ -483,19 +464,20 @@ export default function Portfolio({ currentRoute }) {
     [certificates],
   );
 
-  const accordionProjects = useMemo(
+  const depthProjectItems = useMemo(
     () =>
-      projects.slice(0, 6).map((p) => {
+      projects.slice(0, 6).map((p, idx) => {
         const stackLabel =
           (p.tags || []).slice(0, 3).join(" / ") || "Proyek Web";
         const rawImg = p.image_url || p.image || p.thumbnail;
         return {
           id: p.id,
           image:
-            resolveAssetUrl(rawImg) || makeProjectFallback(p.title, stackLabel),
-          label: p.title,
-          issuer: stackLabel,
-          meta: p.summary || p.description,
+            resolveAssetUrl(rawImg) ||
+            makeProjectFallback(p.title, stackLabel),
+          alt: p.title,
+          title: p.title,
+          subtitle: `${String(idx + 1).padStart(2, "0")} · ${stackLabel}`,
           link: `#/projects/${p.id}`,
         };
       }),
@@ -528,12 +510,6 @@ export default function Portfolio({ currentRoute }) {
   );
 
   const isDark = themeMode === "dark";
-
-  const projectsTrackMinWidth = useMemo(() => {
-    if (accordionProjects.length <= 1) return "100%";
-    const perCard = isMobile ? 250 : 320;
-    return `${Math.max(accordionProjects.length * perCard, 680)}px`;
-  }, [accordionProjects.length, isMobile]);
 
   return (
     <>
@@ -1070,220 +1046,89 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS (TAMPIL PASTI & DAPAT DIGESER KIRI/KANAN) */}
+          {/* CHAPTER 04: PROJECTS DENGAN <DepthCarousel /> */}
           <section className="s story-chapter" id="projects">
             <div className="w">
               <div className="sh">
                 <div>
-                  <span className="story-eyebrow mono">
+                  <span className="story-eyebrow mono" data-aos="fade-up">
                     Bab 04 · Karya Terpilih
                   </span>
-                  <h2>Proyek Pilihan</h2>
-                  <span className="mono mu">
-                    {isMobile
-                      ? "Geser ke kiri / kanan · Ketuk kartu untuk detail"
-                      : "Arahkan kursor untuk memperluas · Klik untuk detail proyek"}
+                  <h2 data-aos="fade-up" data-aos-delay="60">
+                    Proyek Pilihan
+                  </h2>
+                  <span
+                    className="mono mu"
+                    data-aos="fade-up"
+                    data-aos-delay="100"
+                  >
+                    Geser kartu ke kiri/kanan · Ketuk kartu depan untuk detail
+                    proyek
                   </span>
                 </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    flexWrap: "wrap",
-                  }}
+                <a
+                  className="btn sm"
+                  href="#/projects"
+                  aria-label="Lihat semua proyek"
+                  data-aos="fade-left"
+                  data-aos-delay="120"
                 >
-                  {accordionProjects.length > 1 && (
-                    <div
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="btn sm"
-                        aria-label="Geser proyek ke kiri"
-                        onClick={() => scrollProjectsBy("left")}
-                        style={{ padding: "6px 10px" }}
-                      >
-                        <span
-                          className="ms"
-                          style={{ fontSize: 16 }}
-                          aria-hidden="true"
-                        >
-                          chevron_left
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        aria-label="Geser proyek ke kanan"
-                        onClick={() => scrollProjectsBy("right")}
-                        style={{ padding: "6px 10px" }}
-                      >
-                        <span
-                          className="ms"
-                          style={{ fontSize: 16 }}
-                          aria-hidden="true"
-                        >
-                          chevron_right
-                        </span>
-                      </button>
-                    </div>
-                  )}
-                  <a
-                    className="btn sm"
-                    href="#/projects"
-                    aria-label="Lihat semua proyek"
+                  <span>Semua proyek ({projects.length})</span>
+                  <span
+                    className="ms"
+                    style={{ fontSize: 15 }}
+                    aria-hidden="true"
                   >
-                    <span>Semua proyek ({projects.length})</span>
-                    <span
-                      className="ms"
-                      style={{ fontSize: 15 }}
-                      aria-hidden="true"
-                    >
-                      arrow_forward
-                    </span>
-                  </a>
-                </div>
+                    arrow_forward
+                  </span>
+                </a>
               </div>
 
-              {accordionProjects.length === 0 ? (
+              {depthProjectItems.length === 0 ? (
                 <p className="mu">Belum ada project yang ditambahkan.</p>
-              ) : isMobile ? (
-                /* Tampilan Mobile: Slider Horizontal Langsung (Pasti Muncul & Bisa Digeser Kiri/Kanan) */
-                <div
-                  ref={projectScrollRef}
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    gap: 14,
-                    width: "100%",
-                    overflowX: "auto",
-                    overflowY: "hidden",
-                    WebkitOverflowScrolling: "touch",
-                    scrollSnapType: "x mandatory",
-                    scrollBehavior: "smooth",
-                    paddingBottom: 12,
-                  }}
-                >
-                  {accordionProjects.map((item, idx) => (
-                    <a
-                      key={item.id}
-                      href={item.link}
-                      aria-label={`Lihat detail proyek ${item.label}`}
-                      style={{
-                        flex: "0 0 82%",
-                        maxWidth: 320,
-                        height: 390,
-                        borderRadius: 18,
-                        overflow: "hidden",
-                        position: "relative",
-                        display: "flex",
-                        flexDirection: "column",
-                        justifyContent: "flex-end",
-                        scrollSnapAlign: "start",
-                        border: "1px solid rgba(148, 163, 184, 0.22)",
-                        background: "#0f172a",
-                        textDecoration: "none",
-                        color: "#ffffff",
-                      }}
-                    >
-                      <img
-                        src={item.image}
-                        alt={item.label}
-                        loading="lazy"
-                        style={{
-                          position: "absolute",
-                          inset: 0,
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                        }}
-                      />
-                      <div
-                        style={{
-                          position: "absolute",
-                          inset: 0,
-                          background:
-                            "linear-gradient(180deg, rgba(7,10,20,0.08) 25%, rgba(7,10,20,0.92) 100%)",
-                        }}
-                      />
-                      <div
-                        style={{
-                          position: "relative",
-                          zIndex: 2,
-                          padding: 18,
-                        }}
-                      >
-                        <span
-                          className="mono"
-                          style={{
-                            fontSize: 11,
-                            color: "#60a5fa",
-                            display: "block",
-                            marginBottom: 4,
-                          }}
-                        >
-                          {String(idx + 1).padStart(2, "0")} · {item.issuer}
-                        </span>
-                        <h3
-                          style={{
-                            fontSize: 18,
-                            margin: "0 0 6px",
-                            color: "#ffffff",
-                            lineHeight: 1.3,
-                          }}
-                        >
-                          {item.label}
-                        </h3>
-                        {item.meta && (
-                          <p
-                            style={{
-                              fontSize: 12.5,
-                              margin: 0,
-                              color: "rgba(226, 232, 240, 0.85)",
-                              display: "-webkit-box",
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: "vertical",
-                              overflow: "hidden",
-                            }}
-                          >
-                            {item.meta}
-                          </p>
-                        )}
-                      </div>
-                    </a>
-                  ))}
-                </div>
               ) : (
-                /* Tampilan Desktop: AccordionGallery Asli + Bisa Digeser dengan Tombol Panah */
                 <div
-                  id="projects-gallery-wrap"
-                  ref={projectScrollRef}
                   style={{
+                    height: isMobile ? 430 : 500,
                     width: "100%",
-                    overflowX: "auto",
-                    overflowY: "hidden",
-                    scrollBehavior: "smooth",
-                    paddingBottom: 8,
+                    position: "relative",
                   }}
                 >
-                  <AccordionGallery
-                    items={accordionProjects}
-                    defaultIndex={Math.min(1, accordionProjects.length - 1)}
-                    expandRatio={0.52}
-                    trigger="hover"
+                  <DepthCarousel
+                    items={depthProjectItems}
+                    cardWidth={isMobile ? 260 : 320}
+                    cardHeight={isMobile ? 340 : 410}
+                    radius={18}
+                    tint={isDark ? "#05060a" : "#1e293b"}
+                    depth={isMobile ? 170 : 220}
+                    spread={isMobile ? 65 : 95}
+                    tilt={20}
+                    tiltDirection="right"
+                    perspective={1400}
+                    visibleCards={isMobile ? 3 : 4}
+                    falloff={0.2}
+                    blur={isMobile ? 0 : 4}
+                    duration={520}
+                    ease="power3.out"
+                    autoplay={true}
+                    autoplayDelay={3600}
+                    loop={true}
+                    showControls={true}
+                    showIndicators={true}
                     onItemClick={(item) => {
-                      window.location.hash = `#/projects/${item.id}`;
+                      if (item?.id) {
+                        window.location.hash = `#/projects/${item.id}`;
+                      }
                     }}
                   />
                 </div>
               )}
             </div>
           </section>
+
+          <div className="story-bridge" aria-hidden="true">
+            <span className="story-bridge-line" />
+          </div>
 
           {/* CHAPTER 05: EXPERIENCE */}
           <section className="s alt story-chapter" id="experience">
