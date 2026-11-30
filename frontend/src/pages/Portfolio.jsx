@@ -1,13 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import api from "../api";
 import AccordionGallery from "../components/AccordionGallery";
 import AnimatedList from "../components/AnimatedList";
 import DarkVeil from "../components/DarkVeil";
 import Folder from "../components/Folder";
-import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
 import "../components/SkillsHorizontal.css";
-import SmokeCursor from "../components/SmokeCursor";
+
+// LanyardCanvas & SmokeCursor dimuat bertahap setelah background dan teks tampil
+const LanyardCanvas = lazy(() => import("../components/LanyardCanvas"));
+const SmokeCursor = lazy(() => import("../components/SmokeCursor"));
+
+const API_ORIGIN = (
+  import.meta.env.VITE_API_URL || "https://portofolio-ads-api.wasmer.app/api"
+).replace(/\/api\/?$/, "");
+
+const resolveAssetUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(trimmed)) {
+    return trimmed.replace(
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i,
+      API_ORIGIN,
+    );
+  }
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  return `${API_ORIGIN}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+};
 
 const DEFAULT_PROGRAMMING_SKILLS = [
   {
@@ -190,18 +212,22 @@ const smoothScrollToY = (targetY, duration = 850) => {
 
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
+  const projectScrollRef = useRef(null);
+  const bgRef = useRef(null); // BARU: pembungkus DarkVeil untuk mendeteksi canvas
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
   const [projects, setProjects] = useState([]);
   const [activeSection, setActiveSection] = useState("#hero");
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [hideCue, setHideCue] = useState(false);
   const [copied, setTersalin] = useState(false);
   const [themeMode, setThemeMode] = useState(
     () => localStorage.getItem("theme") || "dark",
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
+  const [bgReady, setBgReady] = useState(false); // BARU: DarkVeil sudah tergambar
+  const [heroTextReady, setHeroTextReady] = useState(false);
+  const [readyForLanyard, setReadyForLanyard] = useState(false);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
@@ -216,25 +242,83 @@ export default function Portfolio({ currentRoute }) {
     }
   }, []);
 
+  // DIUBAH: urutan masuk sekarang menunggu background benar-benar siap
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 860);
     window.addEventListener("resize", onResize, { passive: true });
-    return () => window.removeEventListener("resize", onResize);
+
+    let cancelled = false;
+    let started = false;
+    let observer = null;
+    const timers = [];
+
+    // Urutan masuk:
+    // 1. Background (gradient statis instan -> DarkVeil fade-in setelah canvas siap)
+    // 2. +450ms  Teks Hero
+    // 3. +1000ms Lanyard
+    const startSequence = () => {
+      if (started || cancelled) return;
+      started = true;
+      observer?.disconnect();
+
+      setBgReady(true);
+
+      // Prefetch chunk lanyard setelah background tampil
+      import("../components/LanyardCanvas");
+
+      timers.push(setTimeout(() => setHeroTextReady(true), 450));
+      timers.push(setTimeout(() => setReadyForLanyard(true), 1000));
+    };
+
+    // Tunggu canvas terender beberapa frame sebelum dianggap siap
+    const waitForFirstFrames = () => {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          timers.push(setTimeout(startSequence, 150));
+        }),
+      );
+    };
+
+    const container = bgRef.current;
+    if (container?.querySelector("canvas")) {
+      waitForFirstFrames();
+    } else if (container) {
+      observer = new MutationObserver(() => {
+        if (container.querySelector("canvas")) {
+          observer.disconnect();
+          waitForFirstFrames();
+        }
+      });
+      observer.observe(container, { childList: true, subtree: true });
+    }
+
+    // Fallback: jangan sampai konten tertahan selamanya
+    timers.push(setTimeout(startSequence, 1500));
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      timers.forEach(clearTimeout);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {
-    api
-      .get("/skills")
-      .then((res) => setApiSkills(res.data.data || []))
-      .catch(() => {});
-    api
-      .get("/certificates")
-      .then((res) => setCertificates(res.data.data || []))
-      .catch(() => {});
-    api
-      .get("/projects")
-      .then((res) => setProjects(res.data.data || []))
-      .catch(() => {});
+    Promise.allSettled([
+      api.get("/skills"),
+      api.get("/certificates"),
+      api.get("/projects"),
+    ]).then(([skillsRes, certsRes, projectsRes]) => {
+      if (skillsRes.status === "fulfilled") {
+        setApiSkills(skillsRes.value.data?.data || skillsRes.value.data || []);
+      }
+      if (certsRes.status === "fulfilled") {
+        setCertificates(certsRes.value.data?.data || certsRes.value.data || []);
+      }
+      if (projectsRes.status === "fulfilled") {
+        setProjects(projectsRes.value.data?.data || projectsRes.value.data || []);
+      }
+    });
   }, []);
 
   const { programmingSkills, officeSkills } = useMemo(() => {
@@ -261,7 +345,7 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [apiSkills]);
 
-  /* Full AOS: Aktif berulang kali saat scroll ke bawah maupun ke atas (Header -> Footer) */
+  /* Full AOS 2 Arah: Aktif berulang kali baik saat scroll ke bawah maupun dari bawah ke atas */
   useEffect(() => {
     const headerNodes = Array.from(document.querySelectorAll("header, nav"));
     headerNodes.forEach((el) => {
@@ -279,6 +363,20 @@ export default function Portfolio({ currentRoute }) {
       el.style.setProperty("--aos-delay", `${delay}ms`);
     });
 
+    const syncAosVisibility = () => {
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      aosElements.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        // Terlihat di dalam viewport (baik scroll dari atas maupun dari bawah)
+        const isVisible = rect.top < vh * 0.94 && rect.bottom > vh * 0.04;
+        if (isVisible) {
+          el.classList.add("aos-animate");
+        } else {
+          el.classList.remove("aos-animate");
+        }
+      });
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -290,25 +388,33 @@ export default function Portfolio({ currentRoute }) {
         });
       },
       {
-        threshold: 0.06,
-        rootMargin: "0px 0px -24px 0px",
+        threshold: [0, 0.08],
+        rootMargin: "-4% 0px -6% 0px",
       },
     );
 
     aosElements.forEach((el) => observer.observe(el));
 
-    const aboveFoldRaf = requestAnimationFrame(() => {
-      aosElements.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.95 && rect.bottom > 0) {
-          el.classList.add("aos-animate");
-        }
-      });
-    });
+    let aosTicking = false;
+    const onScrollAos = () => {
+      if (!aosTicking) {
+        aosTicking = true;
+        requestAnimationFrame(() => {
+          aosTicking = false;
+          syncAosVisibility();
+        });
+      }
+    };
+
+    const initRaf = requestAnimationFrame(syncAosVisibility);
+    window.addEventListener("scroll", onScrollAos, { passive: true });
+    window.addEventListener("resize", syncAosVisibility, { passive: true });
 
     return () => {
-      cancelAnimationFrame(aboveFoldRaf);
+      cancelAnimationFrame(initRaf);
       observer.disconnect();
+      window.removeEventListener("scroll", onScrollAos);
+      window.removeEventListener("resize", syncAosVisibility);
     };
   }, [programmingSkills, officeSkills, certificates, projects]);
 
@@ -338,7 +444,6 @@ export default function Portfolio({ currentRoute }) {
       if (maxScroll > 0) {
         setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
       }
-      setHideCue(y > 60);
 
       const pos = y + vh * 0.35;
       let current = "#hero";
@@ -391,28 +496,43 @@ export default function Portfolio({ currentRoute }) {
     setTimeout(() => setTersalin(false), 2200);
   };
 
+  const scrollProjectsBy = (dir) => {
+    if (!projectScrollRef.current) return;
+    const distance = projectScrollRef.current.clientWidth * 0.8;
+    projectScrollRef.current.scrollBy({
+      left: dir === "left" ? -distance : distance,
+      behavior: "smooth",
+    });
+  };
+
   const folderCertItems = useMemo(
     () =>
-      certificates.slice(0, 6).map((cert) => ({
-        id: cert.id,
-        title: cert.title,
-        description: `${cert.issuer}${cert.issued_date ? ` · ${cert.issued_date}` : ""}`,
-        image: cert.image_url || undefined,
-      })),
+      certificates.slice(0, 6).map((cert) => {
+        const rawImg = cert.image_url || cert.image || cert.file_url;
+        return {
+          id: cert.id,
+          title: cert.title,
+          description: `${cert.issuer}${cert.issued_date ? ` · ${cert.issued_date}` : ""}`,
+          image: resolveAssetUrl(rawImg) || undefined,
+        };
+      }),
     [certificates],
   );
 
+  // Maksimal 3 proyek sebagai sampel di halaman portofolio
   const accordionProjects = useMemo(
     () =>
-      projects.slice(0, 6).map((p) => {
+      projects.slice(0, 3).map((p) => {
         const stackLabel =
           (p.tags || []).slice(0, 3).join(" / ") || "Proyek Web";
+        const rawImg = p.image_url || p.image || p.thumbnail;
+        const resolvedImg = resolveAssetUrl(rawImg);
         return {
           id: p.id,
-          image: p.image_url || makeProjectFallback(p.title, stackLabel),
+          image: resolvedImg || makeProjectFallback(p.title, stackLabel),
           label: p.title,
           issuer: stackLabel,
-          meta: p.summary,
+          meta: p.summary || p.description,
           link: `#/projects/${p.id}`,
         };
       }),
@@ -448,7 +568,12 @@ export default function Portfolio({ currentRoute }) {
 
   return (
     <>
-      <SmokeCursor />
+      {!isMobile && readyForLanyard && (
+        <Suspense fallback={null}>
+          <SmokeCursor />
+        </Suspense>
+      )}
+
       <div
         id="scroll-progress"
         style={{ transform: `scaleX(${scrollProgress})` }}
@@ -476,63 +601,90 @@ export default function Portfolio({ currentRoute }) {
         ))}
       </aside>
 
-      {/* 1 BACKGROUND DARKVEIL UNTUK HERO DAN SELURUH ALUR STORYTELLING */}
+      {/* TAHAP 1: BACKGROUND (gradient statis instan + DarkVeil fade-in) */}
       <div className="unified-darkveil-stage">
-        <div className="unified-darkveil-sticky" aria-hidden="true">
-          <DarkVeil
-            color="#4f46e5"
-            speed={0.5}
-            scale={1.05}
-            flow={1}
-            sheen={0.35}
-            glow={0.42}
-            grain={0.025}
-            quality={0.55}
-            mouseInteraction={true}
-            mouseStrength={1}
-            intro={true}
-            fade={0}
-            opacity={isDark ? 0.95 : 0.45}
-            lightMode={!isDark}
-          />
+        {/* DIUBAH: ada gradient CSS statis sebagai background instan */}
+        <div
+          className="unified-darkveil-sticky"
+          aria-hidden="true"
+          style={{
+            background: isDark
+              ? "radial-gradient(ellipse at 50% 15%, #1e1b4b 0%, #0b0f1c 70%)"
+              : "radial-gradient(ellipse at 50% 15%, #e0e7ff 0%, #f8fafc 70%)",
+          }}
+        >
+          {/* BARU: wrapper DarkVeil, fade-in setelah canvas siap */}
+          <div
+            ref={bgRef}
+            style={{
+              position: "absolute",
+              inset: 0,
+              opacity: bgReady ? 1 : 0,
+              transition: "opacity 0.8s ease",
+            }}
+          >
+            <DarkVeil
+              color="#4f46e5"
+              speed={isMobile ? 0.35 : 0.5}
+              scale={1.05}
+              flow={1}
+              sheen={isMobile ? 0.25 : 0.35}
+              glow={isMobile ? 0.3 : 0.42}
+              grain={isMobile ? 0 : 0.025}
+              quality={isMobile ? 0.32 : 0.55}
+              mouseInteraction={!isMobile}
+              mouseStrength={1}
+              intro={false}
+              fade={0}
+              opacity={isDark ? 0.95 : 0.45}
+              lightMode={!isDark}
+            />
+          </div>
         </div>
 
-        {/* CHAPTER 00: HERO (PROLOGUE) */}
+        {/* CHAPTER 00: HERO (TAHAP 2: TEKS MUNCUL -> TAHAP 3: LANYARD TURUN) */}
         <section id="hero" ref={heroRef}>
-          <LanyardCanvas heroRef={heroRef} />
+          <div
+            style={{
+              opacity: readyForLanyard ? 1 : 0,
+              transform: readyForLanyard ? "translateY(0)" : "translateY(-20px)",
+              transition: "opacity 0.65s ease, transform 0.65s ease",
+              pointerEvents: readyForLanyard ? "auto" : "none",
+            }}
+          >
+            {readyForLanyard && (
+              <Suspense fallback={null}>
+                <LanyardCanvas heroRef={heroRef} />
+              </Suspense>
+            )}
+          </div>
 
-          <div className="hc">
+          <div
+            className="hc"
+            style={{
+              opacity: heroTextReady ? 1 : 0,
+              transform: heroTextReady ? "translateY(0)" : "translateY(14px)",
+              transition: "opacity 0.55s ease, transform 0.55s ease",
+              visibility: heroTextReady ? "visible" : "hidden",
+            }}
+          >
             <div>
               <h1>
-                <span
-                  data-aos="fade-up"
-                  data-aos-delay="160"
-                  style={{ display: "inline-block" }}
-                >
+                <span style={{ display: "inline-block" }}>
                   Siap mendukung
                 </span>{" "}
                 <span
                   className="accent-word"
-                  data-aos="fade-up"
-                  data-aos-delay="240"
                   style={{ display: "inline-block" }}
                 >
                   operasional
                 </span>{" "}
-                <span
-                  data-aos="fade-up"
-                  data-aos-delay="320"
-                  style={{ display: "inline-block" }}
-                >
+                <span style={{ display: "inline-block" }}>
                   IT & administrasi.
                 </span>
               </h1>
 
-              <p
-                className="mu hero-desc"
-                data-aos="fade-up"
-                data-aos-delay="400"
-              >
+              <p className="mu hero-desc">
                 Halo, saya Ahmad, lulusan Teknologi Informasi yang tertarik
                 berkarier sebagai Staff IT maupun staf administrasi. Saya
                 memiliki kemampuan dasar komputer dan aplikasi perkantoran,
@@ -541,12 +693,7 @@ export default function Portfolio({ currentRoute }) {
               </p>
 
               <div className="hero-cta">
-                <a
-                  className="btn p"
-                  href="#/projects"
-                  data-aos="fade-up"
-                  data-aos-delay="480"
-                >
+                <a className="btn p" href="#/projects">
                   <span>Lihat Proyek</span>
                   <span className="ms" style={{ fontSize: 17 }}>
                     arrow_forward
@@ -555,8 +702,6 @@ export default function Portfolio({ currentRoute }) {
                 <a
                   className="btn"
                   href="#about"
-                  data-aos="fade-up"
-                  data-aos-delay="540"
                   onClick={(e) => handleSmoothAnchor(e, "#about", 900)}
                 >
                   <span>Tentang Saya</span>
@@ -1027,13 +1172,13 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS */}
+          {/* CHAPTER 04: PROJECTS (MAKSIMAL 3 SAMPEL + BISA DIGESER KIRI/KANAN) */}
           <section className="s story-chapter" id="projects">
             <div className="w">
               <div className="sh">
                 <div>
                   <span className="story-eyebrow mono" data-aos="fade-up">
-                    Bab 04 · Karya Terpilih
+                    Bab 04 · Karya Terpilih (Sampel)
                   </span>
                   <h2 data-aos="fade-up" data-aos-delay="70">
                     Proyek Pilihan
@@ -1043,21 +1188,48 @@ export default function Portfolio({ currentRoute }) {
                     data-aos="fade-up"
                     data-aos-delay="120"
                   >
-                    Arahkan kursor untuk memperluas · Klik untuk melihat detail
-                    proyek
+                    {isMobile
+                      ? "Geser ke kiri atau kanan · Ketuk kartu untuk detail"
+                      : "Arahkan kursor untuk memperluas · Klik untuk melihat detail proyek"}
                   </span>
                 </div>
-                <a
-                  className="btn sm"
-                  href="#/projects"
-                  data-aos="fade-left"
-                  data-aos-delay="150"
-                >
-                  <span>Semua proyek ({projects.length})</span>
-                  <span className="ms" style={{ fontSize: 15 }}>
-                    arrow_forward
-                  </span>
-                </a>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {accordionProjects.length > 1 && (
+                    <div className="project-swipe-controls">
+                      <button
+                        type="button"
+                        className="btn sm"
+                        aria-label="Geser proyek ke kiri"
+                        onClick={() => scrollProjectsBy("left")}
+                      >
+                        <span className="ms" style={{ fontSize: 16 }}>
+                          chevron_left
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        aria-label="Geser proyek ke kanan"
+                        onClick={() => scrollProjectsBy("right")}
+                      >
+                        <span className="ms" style={{ fontSize: 16 }}>
+                          chevron_right
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                  <a
+                    className="btn sm"
+                    href="#/projects"
+                    data-aos="fade-left"
+                    data-aos-delay="150"
+                  >
+                    <span>Semua proyek ({projects.length})</span>
+                    <span className="ms" style={{ fontSize: 15 }}>
+                      arrow_forward
+                    </span>
+                  </a>
+                </div>
               </div>
 
               {accordionProjects.length === 0 ? (
@@ -1067,18 +1239,22 @@ export default function Portfolio({ currentRoute }) {
               ) : (
                 <div
                   id="projects-gallery-wrap"
+                  ref={projectScrollRef}
+                  className="projects-swipe-container"
                   data-aos="zoom-in"
                   data-aos-delay="180"
                 >
-                  <AccordionGallery
-                    items={accordionProjects}
-                    defaultIndex={Math.min(1, accordionProjects.length - 1)}
-                    expandRatio={0.52}
-                    trigger="hover"
-                    onItemClick={(item) => {
-                      window.location.hash = `#/projects/${item.id}`;
-                    }}
-                  />
+                  <div className="projects-swipe-inner">
+                    <AccordionGallery
+                      items={accordionProjects}
+                      defaultIndex={Math.min(1, accordionProjects.length - 1)}
+                      expandRatio={0.52}
+                      trigger={isMobile ? "click" : "hover"}
+                      onItemClick={(item) => {
+                        window.location.hash = `#/projects/${item.id}`;
+                      }}
+                    />
+                  </div>
                 </div>
               )}
             </div>
