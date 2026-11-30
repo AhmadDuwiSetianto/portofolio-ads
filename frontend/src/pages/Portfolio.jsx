@@ -290,7 +290,7 @@ export default function Portfolio({ currentRoute }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Pantau visibilitas Hero: nonaktifkan beban 3D Lanyard saat user scroll ke bawah agar halaman ringan 60fps
+  // Pantau visibilitas Hero: jeda beban 3D Lanyard saat layar sudah scroll ke bawah
   useEffect(() => {
     const el = heroRef.current;
     if (!el) return;
@@ -345,7 +345,7 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [apiSkills]);
 
-  /* AOS 2 Arah: Murni IntersectionObserver (nol layout reflow saat scroll sehingga tidak patah-patah) */
+  /* AOS 2 Arah: IntersectionObserver tanpa layout reflow saat scroll */
   useEffect(() => {
     const aosElements = Array.from(document.querySelectorAll("[data-aos]"));
     if (!aosElements.length) return;
@@ -524,7 +524,7 @@ export default function Portfolio({ currentRoute }) {
   );
 
   const isDark = themeMode === "dark";
-  // Lebar minimum trek proyek agar bisa digeser kiri-kanan dengan mulus
+
   const projectsTrackMinWidth = useMemo(() => {
     if (accordionProjects.length <= 1) return "100%";
     const perCard = isMobile ? 250 : 320;
@@ -592,7 +592,7 @@ export default function Portfolio({ currentRoute }) {
           />
         </div>
 
-        {/* CHAPTER 00: HERO (PROLOGUE) — Lanyard langsung di-render tanpa delay */}
+        {/* CHAPTER 00: HERO (PROLOGUE) */}
         <section id="hero" ref={heroRef} aria-label="Beranda">
           {heroInView && <LanyardCanvas heroRef={heroRef} />}
 
@@ -1139,8 +1139,6 @@ export default function Portfolio({ currentRoute }) {
                     className="btn sm"
                     href="#/projects"
                     aria-label="Lihat semua proyek"
-                    data-aos="fade-left"
-                    data-aos-delay="120"
                   >
                     <span>Semua proyek ({projects.length})</span>
                     <span
@@ -1155,15 +1153,11 @@ export default function Portfolio({ currentRoute }) {
               </div>
 
               {accordionProjects.length === 0 ? (
-                <p className="mu" data-aos="fade-up">
-                  Belum ada project yang ditambahkan.
-                </p>
+                <p className="mu">Belum ada project yang ditambahkan.</p>
               ) : (
                 <div
                   id="projects-gallery-wrap"
                   ref={projectScrollRef}
-                  data-aos="zoom-in"
-                  data-aos-delay="140"
                   style={{
                     width: "100%",
                     overflowX: "auto",
@@ -1173,7 +1167,13 @@ export default function Portfolio({ currentRoute }) {
                     paddingBottom: 10,
                   }}
                 >
-                  <div style={{ minWidth: projectsTrackMinWidth }}>
+                  <div
+                    style={{
+                      minWidth: isMobile ? projectsTrackMinWidth : "100%",
+                      height: isMobile ? 420 : 500,
+                      display: "flex",
+                    }}
+                  >
                     <AccordionGallery
                       items={accordionProjects}
                       defaultIndex={Math.min(1, accordionProjects.length - 1)}
