@@ -214,6 +214,7 @@ const smoothScrollToY = (targetY, duration = 750) => {
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
   const projectsSectionRef = useRef(null);
+  const descViewportRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -228,6 +229,7 @@ export default function Portfolio({ currentRoute }) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
   const [scrollSlideIdx, setScrollSlideIdx] = useState(0);
   const [carouselIdx, setCarouselIdx] = useState(0);
+  const [descViewportWidth, setDescViewportWidth] = useState(0);
 
   useEffect(() => {
     document.title =
@@ -293,6 +295,16 @@ export default function Portfolio({ currentRoute }) {
     window.addEventListener("resize", onResize, { passive: true });
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  useEffect(() => {
+    const el = descViewportRef.current;
+    if (!el) return;
+    const updateWidth = () => setDescViewportWidth(el.clientWidth);
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [projects.length, projectsLoading]);
 
   useEffect(() => {
     Promise.allSettled([
@@ -496,7 +508,6 @@ export default function Portfolio({ currentRoute }) {
     [certificates],
   );
 
-  // Hanya memakai gambar milik proyek dari API; jika kosong, dibiarkan kosong (tanpa gambar random)
   const projectSlides = useMemo(
     () =>
       projects.map((p, idx) => {
@@ -537,7 +548,6 @@ export default function Portfolio({ currentRoute }) {
       ? ((carouselIdx % projectSlides.length) + projectSlides.length) %
         projectSlides.length
       : 0;
-  const activeProject = projectSlides[safeIdx] || null;
 
   const renderSkillRow = (skill, _index, isSelected) => (
     <div className="skill-al-row">
@@ -1098,7 +1108,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS — Card berisi gambar proyek + deskripsi di bawah otomatis bergeser */}
+          {/* CHAPTER 04: PROJECTS */}
           <section
             className="s story-chapter"
             id="projects"
@@ -1173,6 +1183,7 @@ export default function Portfolio({ currentRoute }) {
 
                   {/* Area deskripsi di bawah yang otomatis bergeser mengikuti slide aktif */}
                   <div
+                    ref={descViewportRef}
                     style={{
                       marginTop: 22,
                       width: "100%",
@@ -1184,7 +1195,7 @@ export default function Portfolio({ currentRoute }) {
                         display: "flex",
                         flexDirection: "row",
                         width: `${projectSlides.length * 100}%`,
-                        transform: `translate3d(-${(safeIdx * 100) / projectSlides.length}%, 0, 0)`,
+                        transform: `translate3d(-${safeIdx * descViewportWidth}px, 0, 0)`,
                         transition:
                           "transform 550ms cubic-bezier(0.22, 1, 0.36, 1)",
                         willChange: "transform",
@@ -1194,7 +1205,9 @@ export default function Portfolio({ currentRoute }) {
                         <div
                           key={proj.id ?? i}
                           style={{
-                            width: `${100 / projectSlides.length}%`,
+                            width: descViewportWidth
+                              ? `${descViewportWidth}px`
+                              : `${100 / projectSlides.length}%`,
                             flexShrink: 0,
                           }}
                         >

@@ -5,12 +5,9 @@ import gsap from 'gsap';
 import './DepthCarousel.css';
 
 const DEFAULT_ITEMS = [
-  { image: 'https://picsum.photos/seed/depth1/800/1000', alt: 'Slide 1' },
-  { image: 'https://picsum.photos/seed/depth2/800/1000', alt: 'Slide 2' },
-  { image: 'https://picsum.photos/seed/depth3/800/1000', alt: 'Slide 3' },
-  { image: 'https://picsum.photos/seed/depth4/800/1000', alt: 'Slide 4' },
-  { image: 'https://picsum.photos/seed/depth5/800/1000', alt: 'Slide 5' },
-  { image: 'https://picsum.photos/seed/depth6/800/1000', alt: 'Slide 6' }
+  { image: '', alt: 'Slide 1' },
+  { image: '', alt: 'Slide 2' },
+  { image: '', alt: 'Slide 3' }
 ];
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
@@ -211,7 +208,8 @@ const DepthCarousel = ({
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
       tweenRef.current?.kill();
-      const delta = e.deltaMode === 1 ? e.deltaX * 24 : e.deltaX;
+      const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const delta = e.deltaMode === 1 ? raw * 24 : raw;
       const step = clamp(delta / (cfg.cardWidth * 0.9), -0.6, 0.6);
       posRef.current += step;
       layout(posRef.current);
@@ -384,7 +382,46 @@ const DepthCarousel = ({
             aria-hidden={active !== i}
             onClick={() => onCardClick(i)}
           >
-            <img className="depth-carousel__img" src={item.image} alt={item.alt || ''} draggable={false} />
+            {item.image ? (
+              <img
+                className="depth-carousel__img"
+                src={item.image}
+                alt={item.alt || ''}
+                draggable={false}
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'radial-gradient(circle at 50% 45%, rgba(59,130,246,0.16), #0b0e19 72%)'
+                }}
+              >
+                <div
+                  style={{
+                    width: 112,
+                    height: 112,
+                    borderRadius: '999px',
+                    border: '1.5px solid rgba(96,165,250,0.45)',
+                    background: 'rgba(30,41,59,0.55)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#93c5fd',
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    fontSize: 22,
+                    fontWeight: 600,
+                    letterSpacing: '0.04em'
+                  }}
+                >
+                  &lt;/&gt;
+                </div>
+              </div>
+            )}
             <span
               className="depth-carousel__tint"
               ref={el => (overlayRefs.current[i] = el)}
