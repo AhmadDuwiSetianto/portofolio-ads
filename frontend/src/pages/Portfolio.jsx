@@ -16,6 +16,7 @@ const API_ORIGIN = (
 const resolveAssetUrl = (rawUrl) => {
   if (!rawUrl || typeof rawUrl !== "string") return "";
   const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
   if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(trimmed)) {
     return trimmed.replace(
@@ -27,6 +28,25 @@ const resolveAssetUrl = (rawUrl) => {
     return trimmed;
   }
   return `${API_ORIGIN}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+};
+
+const extractProjectImage = (p) => {
+  if (!p || typeof p !== "object") return "";
+  const candidates = [
+    p.image_url,
+    p.image,
+    p.thumbnail,
+    p.cover_url,
+    p.cover,
+    p.banner,
+    p.screenshot,
+    p.photo,
+  ];
+  for (const raw of candidates) {
+    const resolved = resolveAssetUrl(raw);
+    if (resolved) return resolved;
+  }
+  return "";
 };
 
 const DEFAULT_PROGRAMMING_SKILLS = [
@@ -155,9 +175,6 @@ const STORY_CHAPTERS = [
   { href: "#experience", label: "05 · Pengalaman" },
   { href: "#contact", label: "06 · Kontak" },
 ];
-
-const makeProjectFallback = (seed = "1") =>
-  `https://picsum.photos/seed/project-${encodeURIComponent(seed)}/800/1000`;
 
 const detectSkillCategory = (skill) => {
   if (skill.category === "office" || skill.category === "programming") {
@@ -362,7 +379,7 @@ export default function Portfolio({ currentRoute }) {
       ticking = false;
       const rect = sectionEl.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      const totalTravel = Math.max(rect.height - vh * 0.4, 1);
+      const totalTravel = Math.max(rect.height - vh * 0.35, 1);
       const passed = Math.min(Math.max(vh * 0.65 - rect.top, 0), totalTravel);
       const ratio = passed / totalTravel;
       const nextIdx = Math.min(
@@ -479,7 +496,8 @@ export default function Portfolio({ currentRoute }) {
     [certificates],
   );
 
-  const depthItems = useMemo(
+  // Hanya memakai gambar milik proyek dari API; jika kosong, dibiarkan kosong (tanpa gambar random)
+  const projectSlides = useMemo(
     () =>
       projects.map((p, idx) => {
         const tags = Array.isArray(p.tags)
@@ -488,20 +506,38 @@ export default function Portfolio({ currentRoute }) {
             ? p.tags.split(",").map((t) => t.trim()).filter(Boolean)
             : [];
         const stackLabel = tags.slice(0, 3).join(" / ") || "Proyek Web";
-        const rawImg = p.image_url || p.image || p.thumbnail;
+        const image = extractProjectImage(p);
         return {
           id: p.id,
-          image: resolveAssetUrl(rawImg) || makeProjectFallback(String(p.id ?? idx + 1)),
+          image,
           alt: p.title || `Proyek ${idx + 1}`,
           title: p.title || `Proyek ${idx + 1}`,
           stack: stackLabel,
-          summary: p.summary || p.description || "",
+          description:
+            p.description ||
+            p.summary ||
+            "Deskripsi proyek belum ditambahkan.",
         };
       }),
     [projects],
   );
 
-  const currentProject = depthItems[carouselIdx] || depthItems[0] || null;
+  const depthCarouselItems = useMemo(
+    () =>
+      projectSlides.map((item) => ({
+        id: item.id,
+        image: item.image,
+        alt: item.alt,
+      })),
+    [projectSlides],
+  );
+
+  const safeIdx =
+    projectSlides.length > 0
+      ? ((carouselIdx % projectSlides.length) + projectSlides.length) %
+        projectSlides.length
+      : 0;
+  const activeProject = projectSlides[safeIdx] || null;
 
   const renderSkillRow = (skill, _index, isSelected) => (
     <div className="skill-al-row">
@@ -1062,7 +1098,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS (<DepthCarousel /> + geser otomatis saat scroll ke bawah) */}
+          {/* CHAPTER 04: PROJECTS — Card berisi gambar proyek + deskripsi di bawah otomatis bergeser */}
           <section
             className="s story-chapter"
             id="projects"
@@ -1082,8 +1118,7 @@ export default function Portfolio({ currentRoute }) {
                     data-aos="fade-up"
                     data-aos-delay="100"
                   >
-                    Scroll ke bawah untuk menggeser · Geser/klik kartu untuk
-                    detail
+                    Scroll ke bawah untuk menggeser kartu &amp; deskripsi proyek
                   </span>
                 </div>
                 <a
@@ -1106,13 +1141,13 @@ export default function Portfolio({ currentRoute }) {
 
               {projectsLoading ? (
                 <p className="mu mono">Memuat daftar proyek...</p>
-              ) : depthItems.length === 0 ? (
+              ) : projectSlides.length === 0 ? (
                 <p className="mu">Belum ada project yang ditambahkan.</p>
               ) : (
                 <>
                   <div style={{ height: 500, position: "relative" }}>
                     <DepthCarousel
-                      items={depthItems}
+                      items={depthCarouselItems}
                       cardWidth={isMobile ? 260 : 300}
                       cardHeight={isMobile ? 340 : 380}
                       depth={220}
@@ -1127,62 +1162,90 @@ export default function Portfolio({ currentRoute }) {
                       loop={true}
                       scrollIndex={scrollSlideIdx}
                       onChange={(idx) => setCarouselIdx(idx)}
-                      onItemOpen={(item) => {
-                        if (item?.id) {
-                          window.location.hash = `#/projects/${item.id}`;
+                      onItemOpen={(_item, idx) => {
+                        const target = projectSlides[idx];
+                        if (target?.id) {
+                          window.location.hash = `#/projects/${target.id}`;
                         }
                       }}
                     />
                   </div>
 
-                  {currentProject && (
+                  {/* Area deskripsi di bawah yang otomatis bergeser mengikuti slide aktif */}
+                  <div
+                    style={{
+                      marginTop: 22,
+                      width: "100%",
+                      overflow: "hidden",
+                    }}
+                  >
                     <div
-                      className="c"
                       style={{
-                        marginTop: 20,
                         display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        flexWrap: "wrap",
-                        gap: 14,
+                        flexDirection: "row",
+                        width: `${projectSlides.length * 100}%`,
+                        transform: `translate3d(-${(safeIdx * 100) / projectSlides.length}%, 0, 0)`,
+                        transition:
+                          "transform 550ms cubic-bezier(0.22, 1, 0.36, 1)",
+                        willChange: "transform",
                       }}
                     >
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <span
-                          className="mono"
-                          style={{ fontSize: 12, color: "var(--ac)" }}
+                      {projectSlides.map((proj, i) => (
+                        <div
+                          key={proj.id ?? i}
+                          style={{
+                            width: `${100 / projectSlides.length}%`,
+                            flexShrink: 0,
+                          }}
                         >
-                          {String(carouselIdx + 1).padStart(2, "0")} /{" "}
-                          {String(depthItems.length).padStart(2, "0")} ·{" "}
-                          {currentProject.stack}
-                        </span>
-                        <h3 style={{ fontSize: 20, margin: "4px 0 4px" }}>
-                          {currentProject.title}
-                        </h3>
-                        {currentProject.summary && (
-                          <p
-                            className="mu"
-                            style={{ margin: 0, fontSize: 13.5 }}
+                          <div
+                            className="c"
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              flexWrap: "wrap",
+                              gap: 16,
+                            }}
                           >
-                            {currentProject.summary}
-                          </p>
-                        )}
-                      </div>
-                      <a
-                        className="btn sm p"
-                        href={`#/projects/${currentProject.id}`}
-                      >
-                        <span>Detail Proyek</span>
-                        <span
-                          className="ms"
-                          style={{ fontSize: 15 }}
-                          aria-hidden="true"
-                        >
-                          arrow_outward
-                        </span>
-                      </a>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <span
+                                className="mono"
+                                style={{ fontSize: 12, color: "var(--ac)" }}
+                              >
+                                {String(i + 1).padStart(2, "0")} /{" "}
+                                {String(projectSlides.length).padStart(2, "0")}{" "}
+                                · {proj.stack}
+                              </span>
+                              <h3 style={{ fontSize: 20, margin: "6px 0" }}>
+                                {proj.title}
+                              </h3>
+                              <p
+                                className="mu"
+                                style={{ margin: 0, fontSize: 14 }}
+                              >
+                                {proj.description}
+                              </p>
+                            </div>
+                            <a
+                              className="btn sm p"
+                              href={`#/projects/${proj.id}`}
+                              aria-label={`Detail proyek ${proj.title}`}
+                            >
+                              <span>Detail Proyek</span>
+                              <span
+                                className="ms"
+                                style={{ fontSize: 15 }}
+                                aria-hidden="true"
+                              >
+                                arrow_outward
+                              </span>
+                            </a>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  )}
+                  </div>
                 </>
               )}
             </div>
