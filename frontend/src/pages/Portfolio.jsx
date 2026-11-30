@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import api from "../api";
 import AnimatedList from "../components/AnimatedList";
 import DarkVeil from "../components/DarkVeil";
+import DepthCarousel from "../components/DepthCarousel";
 import Folder from "../components/Folder";
 import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
@@ -209,10 +210,6 @@ const smoothScrollToY = (targetY, duration = 750) => {
 
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
-  const projectsSectionRef = useRef(null);
-  const projectsViewportRef = useRef(null);
-  const projectsTrackRef = useRef(null);
-  const projectsBarRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -224,6 +221,7 @@ export default function Portfolio({ currentRoute }) {
     () => localStorage.getItem("theme") || "dark",
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
+  const [activeProject, setActiveProject] = useState(0);
 
   // SEO Metadata & JSON-LD Schema
   useEffect(() => {
@@ -365,77 +363,6 @@ export default function Portfolio({ currentRoute }) {
     return () => observer.disconnect();
   }, [programmingSkills, officeSkills, certificates, projects]);
 
-  /* Vertical-to-Horizontal Scroll Pinning untuk Section Projects (60fps GPU translate3d) */
-  useEffect(() => {
-    const sectionEl = projectsSectionRef.current;
-    const viewportEl = projectsViewportRef.current;
-    const trackEl = projectsTrackRef.current;
-    const barEl = projectsBarRef.current;
-
-    if (!sectionEl || !viewportEl || !trackEl) return;
-
-    let maxTranslate = 0;
-    let ticking = false;
-
-    const measureHorizontalBounds = () => {
-      const trackWidth = trackEl.scrollWidth;
-      const viewWidth = viewportEl.clientWidth;
-      maxTranslate = Math.max(0, trackWidth - viewWidth);
-
-      if (maxTranslate > 0) {
-        sectionEl.style.height = `${window.innerHeight + maxTranslate}px`;
-      } else {
-        sectionEl.style.height = "auto";
-      }
-      updateHorizontalPosition();
-    };
-
-    const updateHorizontalPosition = () => {
-      ticking = false;
-      if (maxTranslate <= 0) {
-        trackEl.style.transform = "translate3d(0px, 0px, 0px)";
-        if (barEl) barEl.style.transform = "scaleX(1)";
-        return;
-      }
-
-      const rect = sectionEl.getBoundingClientRect();
-      const scrollSpan = sectionEl.offsetHeight - window.innerHeight;
-      if (scrollSpan <= 0) return;
-
-      const scrolled = Math.min(Math.max(-rect.top, 0), scrollSpan);
-      const progress = scrolled / scrollSpan;
-      const offsetX = -progress * maxTranslate;
-
-      trackEl.style.transform = `translate3d(${offsetX.toFixed(2)}px, 0px, 0px)`;
-      if (barEl) {
-        barEl.style.transform = `scaleX(${Math.max(0.08, progress).toFixed(3)})`;
-      }
-    };
-
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(updateHorizontalPosition);
-      }
-    };
-
-    const ro = new ResizeObserver(measureHorizontalBounds);
-    ro.observe(viewportEl);
-    ro.observe(trackEl);
-
-    measureHorizontalBounds();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", measureHorizontalBounds, {
-      passive: true,
-    });
-
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", measureHorizontalBounds);
-    };
-  }, [projects, isMobile]);
-
   /* Scroll progress & active chapter tracking */
   useEffect(() => {
     const sectionIds = STORY_CHAPTERS.map((c) => c.href);
@@ -548,6 +475,17 @@ export default function Portfolio({ currentRoute }) {
       }),
     [projects],
   );
+
+  const carouselItems = useMemo(
+    () =>
+      horizontalProjectItems.map((p) => ({ image: p.image, alt: p.title })),
+    [horizontalProjectItems],
+  );
+
+  const currentProject =
+    horizontalProjectItems[
+      Math.min(activeProject, Math.max(0, horizontalProjectItems.length - 1))
+    ];
 
   const renderSkillRow = (skill, _index, isSelected) => (
     <div className="skill-al-row">
@@ -1111,220 +1049,148 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS (SCROLL KE BAWAH -> OTOMATIS GESER HORIZONTAL 60FPS) */}
-          <section
-            className="story-chapter"
-            id="projects"
-            ref={projectsSectionRef}
-            style={{ position: "relative" }}
-          >
-            <div
-              style={{
-                position: "sticky",
-                top: 0,
-                minHeight: "100vh",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                padding: isMobile ? "76px 0 36px" : "84px 0 44px",
-                overflow: "hidden",
-              }}
-            >
-              <div className="w">
-                <div className="sh" style={{ marginBottom: isMobile ? 18 : 26 }}>
-                  <div>
-                    <span className="story-eyebrow mono">
-                      Bab 04 · Karya Terpilih
-                    </span>
-                    <h2>Proyek Pilihan</h2>
-                    <span className="mono mu">
-                      Terus scroll ke bawah untuk menggeser · Ketuk kartu untuk
-                      detail
-                    </span>
-                  </div>
-                  <a
-                    className="btn sm"
-                    href="#/projects"
-                    aria-label="Lihat semua proyek"
+          {/* CHAPTER 04: PROJECTS (DEPTH CAROUSEL) */}
+          <section className="s story-chapter" id="projects">
+            <div className="w">
+              <div className="sh" style={{ marginBottom: isMobile ? 18 : 26 }}>
+                <div>
+                  <span className="story-eyebrow mono" data-aos="fade-up">
+                    Bab 04 · Karya Terpilih
+                  </span>
+                  <h2 data-aos="fade-up" data-aos-delay="60">
+                    Proyek Pilihan
+                  </h2>
+                  <span
+                    className="mono mu"
+                    data-aos="fade-up"
+                    data-aos-delay="100"
                   >
-                    <span>Semua proyek ({projects.length})</span>
-                    <span
-                      className="ms"
-                      style={{ fontSize: 15 }}
-                      aria-hidden="true"
-                    >
-                      arrow_forward
-                    </span>
-                  </a>
+                    Geser, seret, atau gunakan tombol panah · Klik tombol untuk
+                    detail
+                  </span>
                 </div>
+                <a
+                  className="btn sm"
+                  href="#/projects"
+                  aria-label="Lihat semua proyek"
+                  data-aos="fade-left"
+                  data-aos-delay="120"
+                >
+                  <span>Semua proyek ({projects.length})</span>
+                  <span
+                    className="ms"
+                    style={{ fontSize: 15 }}
+                    aria-hidden="true"
+                  >
+                    arrow_forward
+                  </span>
+                </a>
+              </div>
 
-                {horizontalProjectItems.length === 0 ? (
-                  <p className="mu">Belum ada project yang ditambahkan.</p>
-                ) : (
-                  <>
+              {horizontalProjectItems.length === 0 ? (
+                <p className="mu">Belum ada project yang ditambahkan.</p>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: isMobile ? 18 : 24,
+                    width: "100%",
+                  }}
+                >
+                  <div
+                    data-aos="zoom-in"
+                    data-aos-delay="140"
+                    style={{
+                      width: "100%",
+                      height: isMobile ? 400 : 500,
+                      position: "relative",
+                    }}
+                  >
+                    <DepthCarousel
+                      items={carouselItems}
+                      cardWidth={isMobile ? 220 : 300}
+                      cardHeight={isMobile ? 300 : 400}
+                      radius={20}
+                      tint={isDark ? "#05060a" : "#1e293b"}
+                      depth={isMobile ? 160 : 220}
+                      spread={isMobile ? 60 : 90}
+                      visibleCards={isMobile ? 3 : 4}
+                      autoplay={false}
+                      loop
+                      showControls
+                      showIndicators
+                      onChange={(index) => setActiveProject(index)}
+                    />
+                  </div>
+
+                  {currentProject && (
                     <div
-                      ref={projectsViewportRef}
+                      className="c"
+                      key={currentProject.id}
+                      aria-live="polite"
                       style={{
                         width: "100%",
-                        overflow: "hidden",
+                        maxWidth: 560,
+                        textAlign: "center",
                       }}
                     >
-                      <div
-                        ref={projectsTrackRef}
+                      <span
+                        className="mono"
                         style={{
-                          display: "flex",
-                          flexDirection: "row",
-                          gap: isMobile ? 16 : 24,
-                          width: "max-content",
-                          willChange: "transform",
-                          transform: "translate3d(0px, 0px, 0px)",
+                          display: "block",
+                          fontSize: 12,
+                          color: "var(--ac)",
+                          marginBottom: 6,
                         }}
                       >
-                        {horizontalProjectItems.map((item) => (
-                          <a
-                            key={item.id}
-                            href={item.link}
-                            aria-label={`Lihat detail proyek ${item.title}`}
-                            style={{
-                              width: isMobile
-                                ? "min(82vw, 320px)"
-                                : "clamp(360px, 34vw, 450px)",
-                              height: isMobile ? 385 : 440,
-                              borderRadius: 20,
-                              overflow: "hidden",
-                              position: "relative",
-                              display: "flex",
-                              flexDirection: "column",
-                              justifyContent: "flex-end",
-                              flexShrink: 0,
-                              border: isDark
-                                ? "1px solid rgba(148, 163, 184, 0.22)"
-                                : "1px solid rgba(15, 23, 42, 0.14)",
-                              background: "#0f172a",
-                              boxShadow:
-                                "0 20px 40px -18px rgba(2, 6, 23, 0.55)",
-                              textDecoration: "none",
-                              color: "#ffffff",
-                            }}
-                          >
-                            <img
-                              src={item.image}
-                              alt={item.title}
-                              loading="eager"
-                              decoding="async"
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                width: "100%",
-                                height: "100%",
-                                objectFit: "cover",
-                              }}
-                            />
-                            <div
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                background:
-                                  "linear-gradient(180deg, rgba(7,10,20,0.06) 22%, rgba(7,10,20,0.92) 100%)",
-                              }}
-                            />
-                            <div
-                              style={{
-                                position: "relative",
-                                zIndex: 2,
-                                padding: isMobile ? 18 : 24,
-                              }}
-                            >
-                              <span
-                                className="mono"
-                                style={{
-                                  display: "block",
-                                  fontSize: 11.5,
-                                  color: "#60a5fa",
-                                  marginBottom: 6,
-                                }}
-                              >
-                                {item.indexLabel} · {item.stack}
-                              </span>
-                              <h3
-                                style={{
-                                  fontSize: isMobile ? 19 : 22,
-                                  margin: "0 0 8px",
-                                  color: "#ffffff",
-                                  lineHeight: 1.28,
-                                }}
-                              >
-                                {item.title}
-                              </h3>
-                              {item.summary && (
-                                <p
-                                  style={{
-                                    margin: "0 0 12px",
-                                    fontSize: isMobile ? 12.5 : 13.5,
-                                    color: "rgba(226, 232, 240, 0.85)",
-                                    display: "-webkit-box",
-                                    WebkitLineClamp: 2,
-                                    WebkitBoxOrient: "vertical",
-                                    overflow: "hidden",
-                                  }}
-                                >
-                                  {item.summary}
-                                </p>
-                              )}
-                              <span
-                                className="mono"
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 5,
-                                  fontSize: 11.5,
-                                  color: "#93c5fd",
-                                }}
-                              >
-                                <span>Lihat detail proyek</span>
-                                <span
-                                  className="ms"
-                                  style={{ fontSize: 14 }}
-                                  aria-hidden="true"
-                                >
-                                  arrow_outward
-                                </span>
-                              </span>
-                            </div>
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Indikator Progres Geser Horizontal */}
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        marginTop: 18,
-                        width: "100%",
-                        height: 3,
-                        borderRadius: 999,
-                        background: isDark
-                          ? "rgba(148, 163, 184, 0.18)"
-                          : "rgba(15, 23, 42, 0.12)",
-                        overflow: "hidden",
-                      }}
-                    >
-                      <div
-                        ref={projectsBarRef}
+                        {currentProject.indexLabel} /{" "}
+                        {String(horizontalProjectItems.length).padStart(2, "0")}{" "}
+                        · {currentProject.stack}
+                      </span>
+                      <h3
                         style={{
-                          width: "100%",
-                          height: "100%",
-                          background: "#3b82f6",
-                          transformOrigin: "left center",
-                          transform: "scaleX(0.08)",
-                          willChange: "transform",
+                          fontSize: isMobile ? 19 : 22,
+                          margin: "0 0 8px",
+                          lineHeight: 1.28,
                         }}
-                      />
+                      >
+                        {currentProject.title}
+                      </h3>
+                      {currentProject.summary && (
+                        <p
+                          className="mu"
+                          style={{
+                            margin: "0 0 16px",
+                            fontSize: isMobile ? 13 : 14.5,
+                            display: "-webkit-box",
+                            WebkitLineClamp: 3,
+                            WebkitBoxOrient: "vertical",
+                            overflow: "hidden",
+                          }}
+                        >
+                          {currentProject.summary}
+                        </p>
+                      )}
+                      <a
+                        className="btn p"
+                        href={currentProject.link}
+                        aria-label={`Lihat detail proyek ${currentProject.title}`}
+                      >
+                        <span>Lihat detail proyek</span>
+                        <span
+                          className="ms"
+                          style={{ fontSize: 16 }}
+                          aria-hidden="true"
+                        >
+                          arrow_outward
+                        </span>
+                      </a>
                     </div>
-                  </>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
             </div>
           </section>
 
