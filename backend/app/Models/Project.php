@@ -28,8 +28,14 @@ class Project extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        return $this->image_path
-            ? asset(Storage::url($this->image_path))
-            : null;
+        if (! $this->image_path) {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $this->image_path)) {
+            return $this->image_path;
+        }
+
+        return asset(Storage::url($this->image_path));
     }
 }
