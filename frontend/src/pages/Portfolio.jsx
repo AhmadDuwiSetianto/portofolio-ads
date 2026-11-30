@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import api from "../api";
 import AnimatedList from "../components/AnimatedList";
 import DarkVeil from "../components/DarkVeil";
+import DepthCarousel from "../components/DepthCarousel";
 import Folder from "../components/Folder";
 import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
@@ -155,27 +156,8 @@ const STORY_CHAPTERS = [
   { href: "#contact", label: "06 · Kontak" },
 ];
 
-// Fallback visual bersih tanpa teks agar tidak menumpuk dengan caption kartu
-const makeProjectFallback = () =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
-      <defs>
-        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#1e293b"/>
-          <stop offset="55%" stop-color="#0f172a"/>
-          <stop offset="100%" stop-color="#070a14"/>
-        </linearGradient>
-        <radialGradient id="glow" cx="50%" cy="38%" r="45%">
-          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.28"/>
-          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <rect width="900" height="1200" fill="url(#bg)"/>
-      <rect width="900" height="1200" fill="url(#glow)"/>
-      <circle cx="450" cy="430" r="110" fill="rgba(59,130,246,0.12)" stroke="rgba(96,165,250,0.45)" stroke-width="2.5"/>
-      <path d="M405 402 L370 430 L405 458 M495 402 L530 430 L495 458 M465 390 L435 470" fill="none" stroke="#93c5fd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`,
-  )}`;
+const makeProjectFallback = (seed = "1") =>
+  `https://picsum.photos/seed/project-${encodeURIComponent(seed)}/800/1000`;
 
 const detectSkillCategory = (skill) => {
   if (skill.category === "office" || skill.category === "programming") {
@@ -215,9 +197,6 @@ const smoothScrollToY = (targetY, duration = 750) => {
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
   const projectsSectionRef = useRef(null);
-  const projectsViewportRef = useRef(null);
-  const projectsTrackRef = useRef(null);
-  const projectsBarRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -230,6 +209,8 @@ export default function Portfolio({ currentRoute }) {
     () => localStorage.getItem("theme") || "dark",
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
+  const [scrollSlideIdx, setScrollSlideIdx] = useState(0);
+  const [carouselIdx, setCarouselIdx] = useState(0);
 
   useEffect(() => {
     document.title =
@@ -369,78 +350,43 @@ export default function Portfolio({ currentRoute }) {
     return () => observer.disconnect();
   }, [programmingSkills, officeSkills, certificates, projects]);
 
-  /* Scroll-driven Horizontal Track untuk Proyek Pilihan */
+  /* Scroll ke bawah otomatis menggeser slide DepthCarousel di Chapter 04 */
   useEffect(() => {
     const sectionEl = projectsSectionRef.current;
-    const viewportEl = projectsViewportRef.current;
-    const trackEl = projectsTrackRef.current;
-    const barEl = projectsBarRef.current;
+    if (!sectionEl || projects.length < 2) return;
 
-    if (!sectionEl || !viewportEl || !trackEl) return;
-
-    let maxTranslate = 0;
     let ticking = false;
+    let lastIdx = 0;
 
-    const updateHorizontalPosition = () => {
+    const updateSlideByScroll = () => {
       ticking = false;
-      if (maxTranslate <= 0) {
-        trackEl.style.transform = "translate3d(0px, 0px, 0px)";
-        if (barEl) barEl.style.transform = "scaleX(1)";
-        return;
-      }
-
       const rect = sectionEl.getBoundingClientRect();
-      const scrollSpan = sectionEl.offsetHeight - window.innerHeight;
-      if (scrollSpan <= 0) return;
+      const vh = window.innerHeight || 800;
+      const totalTravel = Math.max(rect.height - vh * 0.4, 1);
+      const passed = Math.min(Math.max(vh * 0.65 - rect.top, 0), totalTravel);
+      const ratio = passed / totalTravel;
+      const nextIdx = Math.min(
+        projects.length - 1,
+        Math.floor(ratio * projects.length),
+      );
 
-      const scrolled = Math.min(Math.max(-rect.top, 0), scrollSpan);
-      const progress = scrolled / scrollSpan;
-      const offsetX = -progress * maxTranslate;
-
-      trackEl.style.transform = `translate3d(${offsetX.toFixed(2)}px, 0px, 0px)`;
-      if (barEl) {
-        barEl.style.transform = `scaleX(${Math.max(0.06, progress).toFixed(3)})`;
+      if (nextIdx !== lastIdx) {
+        lastIdx = nextIdx;
+        setScrollSlideIdx(nextIdx);
       }
-    };
-
-    const measureHorizontalBounds = () => {
-      const trackWidth = trackEl.scrollWidth;
-      const viewWidth = viewportEl.clientWidth;
-      maxTranslate = Math.max(0, trackWidth - viewWidth);
-
-      if (maxTranslate > 0) {
-        const vh = Math.max(window.innerHeight, 620);
-        sectionEl.style.height = `${vh + maxTranslate}px`;
-      } else {
-        sectionEl.style.height = "auto";
-      }
-      updateHorizontalPosition();
     };
 
     const onScroll = () => {
       if (!ticking) {
         ticking = true;
-        requestAnimationFrame(updateHorizontalPosition);
+        requestAnimationFrame(updateSlideByScroll);
       }
     };
 
-    const ro = new ResizeObserver(measureHorizontalBounds);
-    ro.observe(viewportEl);
-    ro.observe(trackEl);
-
-    const rafId = requestAnimationFrame(measureHorizontalBounds);
+    updateSlideByScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", measureHorizontalBounds, {
-      passive: true,
-    });
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      ro.disconnect();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", measureHorizontalBounds);
-    };
-  }, [projects, isMobile]);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [projects.length]);
 
   useEffect(() => {
     const sectionIds = STORY_CHAPTERS.map((c) => c.href);
@@ -533,7 +479,7 @@ export default function Portfolio({ currentRoute }) {
     [certificates],
   );
 
-  const horizontalProjectItems = useMemo(
+  const depthItems = useMemo(
     () =>
       projects.map((p, idx) => {
         const tags = Array.isArray(p.tags)
@@ -545,16 +491,17 @@ export default function Portfolio({ currentRoute }) {
         const rawImg = p.image_url || p.image || p.thumbnail;
         return {
           id: p.id,
-          indexLabel: String(idx + 1).padStart(2, "0"),
-          image: resolveAssetUrl(rawImg) || makeProjectFallback(),
-          title: p.title || "Proyek Tanpa Judul",
+          image: resolveAssetUrl(rawImg) || makeProjectFallback(String(p.id ?? idx + 1)),
+          alt: p.title || `Proyek ${idx + 1}`,
+          title: p.title || `Proyek ${idx + 1}`,
           stack: stackLabel,
           summary: p.summary || p.description || "",
-          link: `#/projects/${p.id}`,
         };
       }),
     [projects],
   );
+
+  const currentProject = depthItems[carouselIdx] || depthItems[0] || null;
 
   const renderSkillRow = (skill, _index, isSelected) => (
     <div className="skill-al-row">
@@ -1115,225 +1062,129 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS */}
+          {/* CHAPTER 04: PROJECTS (<DepthCarousel /> + geser otomatis saat scroll ke bawah) */}
           <section
-            className="story-chapter"
+            className="s story-chapter"
             id="projects"
             ref={projectsSectionRef}
-            style={{ position: "relative" }}
           >
-            <div
-              style={{
-                position: "sticky",
-                top: 0,
-                minHeight: isMobile ? "auto" : "100vh",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                padding: isMobile ? "64px 0 36px" : "84px 0 44px",
-              }}
-            >
-              <div className="w">
-                <div className="sh" style={{ marginBottom: isMobile ? 18 : 26 }}>
-                  <div>
-                    <span className="story-eyebrow mono">
-                      Bab 04 · Karya Terpilih
-                    </span>
-                    <h2>Proyek Pilihan</h2>
-                    <span className="mono mu">
-                      Scroll ke bawah untuk menggeser proyek · Ketuk kartu untuk
-                      detail
-                    </span>
-                  </div>
-                  <a
-                    className="btn sm"
-                    href="#/projects"
-                    aria-label="Lihat semua proyek"
+            <div className="w">
+              <div className="sh">
+                <div>
+                  <span className="story-eyebrow mono" data-aos="fade-up">
+                    Bab 04 · Karya Terpilih
+                  </span>
+                  <h2 data-aos="fade-up" data-aos-delay="60">
+                    Proyek Pilihan
+                  </h2>
+                  <span
+                    className="mono mu"
+                    data-aos="fade-up"
+                    data-aos-delay="100"
                   >
-                    <span>Semua proyek ({projects.length})</span>
-                    <span
-                      className="ms"
-                      style={{ fontSize: 15 }}
-                      aria-hidden="true"
-                    >
-                      arrow_forward
-                    </span>
-                  </a>
+                    Scroll ke bawah untuk menggeser · Geser/klik kartu untuk
+                    detail
+                  </span>
                 </div>
-
-                {projectsLoading ? (
-                  <p className="mu mono">Memuat daftar proyek...</p>
-                ) : horizontalProjectItems.length === 0 ? (
-                  <p className="mu">Belum ada project yang ditambahkan.</p>
-                ) : (
-                  <>
-                    <div
-                      ref={projectsViewportRef}
-                      style={{
-                        width: "100%",
-                        overflow: "hidden",
-                      }}
-                    >
-                      <div
-                        ref={projectsTrackRef}
-                        style={{
-                          display: "flex",
-                          flexDirection: "row",
-                          gap: isMobile ? 16 : 24,
-                          width: "max-content",
-                          willChange: "transform",
-                          transform: "translate3d(0px, 0px, 0px)",
-                        }}
-                      >
-                        {horizontalProjectItems.map((item) => (
-                          <a
-                            key={item.id}
-                            href={item.link}
-                            aria-label={`Lihat detail proyek ${item.title}`}
-                            style={{
-                              width: isMobile
-                                ? "min(82vw, 320px)"
-                                : "clamp(350px, 33vw, 440px)",
-                              height: isMobile ? 375 : 430,
-                              borderRadius: 20,
-                              overflow: "hidden",
-                              position: "relative",
-                              display: "flex",
-                              flexDirection: "column",
-                              justifyContent: "flex-end",
-                              flexShrink: 0,
-                              border: isDark
-                                ? "1px solid rgba(148, 163, 184, 0.22)"
-                                : "1px solid rgba(15, 23, 42, 0.14)",
-                              background: "#0f172a",
-                              boxShadow:
-                                "0 20px 40px -18px rgba(2, 6, 23, 0.55)",
-                              textDecoration: "none",
-                              color: "#ffffff",
-                            }}
-                          >
-                            <img
-                              src={item.image}
-                              alt={item.title}
-                              loading="eager"
-                              decoding="async"
-                              onError={(e) => {
-                                if (e.currentTarget.dataset.fallbackApplied) return;
-                                e.currentTarget.dataset.fallbackApplied = "1";
-                                e.currentTarget.src = makeProjectFallback();
-                              }}
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                width: "100%",
-                                height: "100%",
-                                objectFit: "cover",
-                              }}
-                            />
-                            <div
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                background:
-                                  "linear-gradient(180deg, rgba(7,10,20,0.06) 24%, rgba(7,10,20,0.92) 68%, rgba(7,10,20,0.98) 100%)",
-                              }}
-                            />
-                            <div
-                              style={{
-                                position: "relative",
-                                zIndex: 2,
-                                padding: isMobile ? 18 : 24,
-                              }}
-                            >
-                              <span
-                                className="mono"
-                                style={{
-                                  display: "block",
-                                  fontSize: 11.5,
-                                  color: "#60a5fa",
-                                  marginBottom: 6,
-                                }}
-                              >
-                                {item.indexLabel} · {item.stack}
-                              </span>
-                              <h3
-                                style={{
-                                  fontSize: isMobile ? 19 : 22,
-                                  margin: "0 0 8px",
-                                  color: "#ffffff",
-                                  lineHeight: 1.28,
-                                }}
-                              >
-                                {item.title}
-                              </h3>
-                              {item.summary && (
-                                <p
-                                  style={{
-                                    margin: "0 0 12px",
-                                    fontSize: isMobile ? 12.5 : 13.5,
-                                    color: "rgba(226, 232, 240, 0.85)",
-                                    display: "-webkit-box",
-                                    WebkitLineClamp: 2,
-                                    WebkitBoxOrient: "vertical",
-                                    overflow: "hidden",
-                                  }}
-                                >
-                                  {item.summary}
-                                </p>
-                              )}
-                              <span
-                                className="mono"
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 5,
-                                  fontSize: 11.5,
-                                  color: "#93c5fd",
-                                }}
-                              >
-                                <span>Lihat detail proyek</span>
-                                <span
-                                  className="ms"
-                                  style={{ fontSize: 14 }}
-                                  aria-hidden="true"
-                                >
-                                  arrow_outward
-                                </span>
-                              </span>
-                            </div>
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        marginTop: 18,
-                        width: "100%",
-                        height: 3,
-                        borderRadius: 999,
-                        background: isDark
-                          ? "rgba(148, 163, 184, 0.18)"
-                          : "rgba(15, 23, 42, 0.12)",
-                        overflow: "hidden",
-                      }}
-                    >
-                      <div
-                        ref={projectsBarRef}
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          background: "#3b82f6",
-                          transformOrigin: "left center",
-                          transform: "scaleX(0.06)",
-                          willChange: "transform",
-                        }}
-                      />
-                    </div>
-                  </>
-                )}
+                <a
+                  className="btn sm"
+                  href="#/projects"
+                  aria-label="Lihat semua proyek"
+                  data-aos="fade-left"
+                  data-aos-delay="120"
+                >
+                  <span>Semua proyek ({projects.length})</span>
+                  <span
+                    className="ms"
+                    style={{ fontSize: 15 }}
+                    aria-hidden="true"
+                  >
+                    arrow_forward
+                  </span>
+                </a>
               </div>
+
+              {projectsLoading ? (
+                <p className="mu mono">Memuat daftar proyek...</p>
+              ) : depthItems.length === 0 ? (
+                <p className="mu">Belum ada project yang ditambahkan.</p>
+              ) : (
+                <>
+                  <div style={{ height: 500, position: "relative" }}>
+                    <DepthCarousel
+                      items={depthItems}
+                      cardWidth={isMobile ? 260 : 300}
+                      cardHeight={isMobile ? 340 : 380}
+                      depth={220}
+                      spread={90}
+                      tilt={22}
+                      tiltDirection="right"
+                      perspective={1400}
+                      visibleCards={4}
+                      falloff={0.2}
+                      blur={6}
+                      autoplay={false}
+                      loop={true}
+                      scrollIndex={scrollSlideIdx}
+                      onChange={(idx) => setCarouselIdx(idx)}
+                      onItemOpen={(item) => {
+                        if (item?.id) {
+                          window.location.hash = `#/projects/${item.id}`;
+                        }
+                      }}
+                    />
+                  </div>
+
+                  {currentProject && (
+                    <div
+                      className="c"
+                      style={{
+                        marginTop: 20,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        gap: 14,
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <span
+                          className="mono"
+                          style={{ fontSize: 12, color: "var(--ac)" }}
+                        >
+                          {String(carouselIdx + 1).padStart(2, "0")} /{" "}
+                          {String(depthItems.length).padStart(2, "0")} ·{" "}
+                          {currentProject.stack}
+                        </span>
+                        <h3 style={{ fontSize: 20, margin: "4px 0 4px" }}>
+                          {currentProject.title}
+                        </h3>
+                        {currentProject.summary && (
+                          <p
+                            className="mu"
+                            style={{ margin: 0, fontSize: 13.5 }}
+                          >
+                            {currentProject.summary}
+                          </p>
+                        )}
+                      </div>
+                      <a
+                        className="btn sm p"
+                        href={`#/projects/${currentProject.id}`}
+                      >
+                        <span>Detail Proyek</span>
+                        <span
+                          className="ms"
+                          style={{ fontSize: 15 }}
+                          aria-hidden="true"
+                        >
+                          arrow_outward
+                        </span>
+                      </a>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </section>
 

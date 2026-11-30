@@ -1,46 +1,48 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import gsap from "gsap";
-import "./DepthCarousel.css";
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+import './DepthCarousel.css';
 
 const DEFAULT_ITEMS = [
-  { image: "https://picsum.photos/seed/depth1/800/1000", alt: "Slide 1" },
-  { image: "https://picsum.photos/seed/depth2/800/1000", alt: "Slide 2" },
-  { image: "https://picsum.photos/seed/depth3/800/1000", alt: "Slide 3" },
+  { image: 'https://picsum.photos/seed/depth1/800/1000', alt: 'Slide 1' },
+  { image: 'https://picsum.photos/seed/depth2/800/1000', alt: 'Slide 2' },
+  { image: 'https://picsum.photos/seed/depth3/800/1000', alt: 'Slide 3' },
+  { image: 'https://picsum.photos/seed/depth4/800/1000', alt: 'Slide 4' },
+  { image: 'https://picsum.photos/seed/depth5/800/1000', alt: 'Slide 5' },
+  { image: 'https://picsum.photos/seed/depth6/800/1000', alt: 'Slide 6' }
 ];
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
-const normalizeItem = (it) =>
-  typeof it === "string" ? { image: it, alt: "" } : it;
+const normalizeItem = it => (typeof it === 'string' ? { image: it, alt: '' } : it);
 
 const DepthCarousel = ({
   items = DEFAULT_ITEMS,
   cardWidth = 300,
   cardHeight = 380,
   radius = 18,
-  tint = "#05060a",
+  tint = '#05060a',
   depth = 220,
   spread = 90,
   tilt = 22,
-  tiltDirection = "right",
+  tiltDirection = 'right',
   perspective = 1400,
   visibleCards = 4,
   falloff = 0.2,
-  blur = 4,
-  duration = 550,
-  ease = "power3.out",
+  blur = 6,
+  duration = 700,
+  ease = 'power3.out',
   autoplay = false,
   autoplayDelay = 3200,
   loop = true,
   showControls = true,
   showIndicators = true,
   onChange,
-  onItemClick,
-  className = "",
+  onItemOpen,
+  scrollIndex,
+  className = ''
 }) => {
-  const data = useMemo(
-    () => (Array.isArray(items) ? items : []).map(normalizeItem),
-    [items],
-  );
+  const data = useMemo(() => (Array.isArray(items) ? items : []).map(normalizeItem), [items]);
   const count = data.length;
 
   const rootRef = useRef(null);
@@ -54,7 +56,7 @@ const DepthCarousel = ({
   const scaleRef = useRef(1);
   const cfgRef = useRef({});
   const onChangeRef = useRef(onChange);
-  const onItemClickRef = useRef(onItemClick);
+  const onItemOpenRef = useRef(onItemOpen);
 
   const dragRef = useRef(null);
   const wheelTimerRef = useRef(null);
@@ -64,7 +66,7 @@ const DepthCarousel = ({
   const [active, setActive] = useState(0);
 
   onChangeRef.current = onChange;
-  onItemClickRef.current = onItemClick;
+  onItemOpenRef.current = onItemOpen;
   cfgRef.current = {
     count,
     depth,
@@ -78,14 +80,14 @@ const DepthCarousel = ({
     ease,
     loop,
     cardWidth,
-    autoplayDelay,
+    autoplayDelay
   };
 
-  const layout = useCallback((pos) => {
+  const layout = useCallback(pos => {
     const cfg = cfgRef.current;
     const n = cfg.count;
     if (!n) return;
-    const dir = cfg.tiltDirection === "left" ? -1 : 1;
+    const dir = cfg.tiltDirection === 'left' ? -1 : 1;
     const sc = scaleRef.current;
 
     for (let i = 0; i < n; i++) {
@@ -109,37 +111,27 @@ const DepthCarousel = ({
       let opacity = d < 0 ? Math.max(0, 1 + d) : 1;
       if (!shown) opacity = 0;
 
-      const brightness = Math.max(0.22, 1 - back * cfg.falloff);
-      const blurPx =
-        cfg.blur > 0
-          ? Math.min(
-              cfg.blur,
-              (back / Math.max(1, cfg.visibleCards)) * cfg.blur,
-            )
-          : 0;
+      const brightness = Math.max(0.15, 1 - back * cfg.falloff);
+      const blurPx = cfg.blur > 0 ? Math.min(cfg.blur, (back / Math.max(1, cfg.visibleCards)) * cfg.blur) : 0;
       const zi = Math.round(2000 - d * 20);
 
-      el.style.transform = `translate3d(-50%, -50%, 0) scale(${sc}) translate3d(${tx.toFixed(2)}px, 0px, ${tz.toFixed(2)}px) rotateY(${ry.toFixed(3)}deg)`;
+      el.style.transform = `translate(-50%, -50%) scale(${sc}) translateX(${tx.toFixed(2)}px) translateZ(${tz.toFixed(2)}px) rotateY(${ry.toFixed(3)}deg)`;
       el.style.opacity = opacity.toFixed(3);
-      el.style.filter =
-        blurPx > 0.05
-          ? `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`
-          : `brightness(${brightness.toFixed(3)})`;
+      el.style.filter = `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`;
       el.style.zIndex = String(zi);
-      el.style.pointerEvents = shown && opacity > 0.05 ? "auto" : "none";
+      el.style.pointerEvents = shown && opacity > 0.05 ? 'auto' : 'none';
 
       const ov = overlayRefs.current[i];
-      if (ov)
-        ov.style.opacity = clamp(back * cfg.falloff * 1.25, 0, 0.82).toFixed(3);
+      if (ov) ov.style.opacity = clamp(back * cfg.falloff * 1.25, 0, 0.86).toFixed(3);
     }
   }, []);
 
   const notify = useCallback(
-    (idx) => {
+    idx => {
       setActive(idx);
       onChangeRef.current?.(idx, data[idx]);
     },
-    [data],
+    [data]
   );
 
   const tweenTo = useCallback(
@@ -160,10 +152,10 @@ const DepthCarousel = ({
           const n = cfg.count;
           if (n > 0) posRef.current = ((posRef.current % n) + n) % n;
           layout(posRef.current);
-        },
+        }
       });
     },
-    [layout],
+    [layout]
   );
 
   const setFocus = useCallback(
@@ -171,9 +163,7 @@ const DepthCarousel = ({
       const cfg = cfgRef.current;
       const n = cfg.count;
       if (!n) return;
-      const idx = cfg.loop
-        ? ((rawIndex % n) + n) % n
-        : clamp(rawIndex, 0, n - 1);
+      const idx = cfg.loop ? ((rawIndex % n) + n) % n : clamp(rawIndex, 0, n - 1);
       let delta = idx - posRef.current;
       if (cfg.loop && n > 1) {
         delta = ((delta % n) + n) % n;
@@ -185,22 +175,27 @@ const DepthCarousel = ({
         notify(idx);
       }
     },
-    [tweenTo, notify],
+    [tweenTo, notify]
   );
 
-  const navigateBy = useCallback(
-    (step) => setFocus(focusRef.current + step, true),
-    [setFocus],
-  );
+  useEffect(() => {
+    if (typeof scrollIndex !== 'number' || count < 2) return;
+    const targetIdx = ((scrollIndex % count) + count) % count;
+    if (targetIdx !== focusRef.current) {
+      setFocus(targetIdx, true);
+    }
+  }, [scrollIndex, count, setFocus]);
+
+  const navigateBy = useCallback(step => setFocus(focusRef.current + step, true), [setFocus]);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const ro = new ResizeObserver((entries) => {
+    const ro = new ResizeObserver(entries => {
       const w = entries[0].contentRect.width;
       const cfg = cfgRef.current;
-      const needed = cfg.cardWidth + Math.abs(cfg.spread) * 1.6 + 64;
-      scaleRef.current = clamp(w / needed, 0.58, 1);
+      const needed = cfg.cardWidth + Math.abs(cfg.spread) * 2 + 120;
+      scaleRef.current = clamp(w / needed, 0.4, 1);
       layout(posRef.current);
     });
     ro.observe(root);
@@ -210,7 +205,7 @@ const DepthCarousel = ({
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const onWheel = (e) => {
+    const onWheel = e => {
       const cfg = cfgRef.current;
       if (cfg.count < 2) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
@@ -221,19 +216,16 @@ const DepthCarousel = ({
       posRef.current += step;
       layout(posRef.current);
       if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
-      wheelTimerRef.current = setTimeout(
-        () => setFocus(Math.round(posRef.current), true),
-        110,
-      );
+      wheelTimerRef.current = setTimeout(() => setFocus(Math.round(posRef.current), true), 130);
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
-      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener('wheel', onWheel);
       if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
     };
   }, [layout, setFocus]);
 
-  const onPointerDown = useCallback((e) => {
+  const onPointerDown = useCallback(e => {
     const cfg = cfgRef.current;
     if (cfg.count < 2) return;
     tweenRef.current?.kill();
@@ -244,18 +236,18 @@ const DepthCarousel = ({
       lastT: performance.now(),
       v: 0,
       moved: false,
-      id: e.pointerId,
+      id: e.pointerId
     };
   }, []);
 
   const onPointerMove = useCallback(
-    (e) => {
+    e => {
       const drag = dragRef.current;
       if (!drag) return;
       const cfg = cfgRef.current;
-      const stepPx = Math.max(cfg.cardWidth * 0.52 * scaleRef.current, 40);
+      const stepPx = Math.max(cfg.cardWidth * 0.55 * scaleRef.current, 40);
       const dx = e.clientX - drag.x;
-      if (!drag.moved && Math.abs(dx) > 5) {
+      if (!drag.moved && Math.abs(dx) > 4) {
         drag.moved = true;
         rootRef.current?.setPointerCapture(drag.id);
       }
@@ -268,51 +260,47 @@ const DepthCarousel = ({
       posRef.current = drag.startPos - dx / stepPx;
       layout(posRef.current);
     },
-    [layout],
+    [layout]
   );
 
   const onPointerEnd = useCallback(() => {
     const drag = dragRef.current;
     if (!drag) return;
-    const wasMoved = drag.moved;
-    const velocity = drag.v;
     dragRef.current = null;
-    if (!wasMoved) return;
+    if (!drag.moved) return;
     const cfg = cfgRef.current;
-    const stepPx = Math.max(cfg.cardWidth * 0.52 * scaleRef.current, 40);
-    const projected = posRef.current - (velocity * 160) / stepPx;
+    const stepPx = Math.max(cfg.cardWidth * 0.55 * scaleRef.current, 40);
+    const projected = posRef.current - (drag.v * 180) / stepPx;
     setFocus(Math.round(projected), true);
   }, [setFocus]);
 
   const onKeyDown = useCallback(
-    (e) => {
-      if (e.key === "ArrowLeft") {
+    e => {
+      if (e.key === 'ArrowLeft') {
         e.preventDefault();
         navigateBy(-1);
-      } else if (e.key === "ArrowRight") {
+      } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         navigateBy(1);
       }
     },
-    [navigateBy],
+    [navigateBy]
   );
 
   const onCardClick = useCallback(
-    (index) => {
+    index => {
       if (dragRef.current?.moved) return;
-      if (index === focusRef.current && onItemClickRef.current) {
-        onItemClickRef.current(data[index], index);
+      if (index === focusRef.current && onItemOpenRef.current) {
+        onItemOpenRef.current(data[index], index);
         return;
       }
       setFocus(index, true);
     },
-    [data, setFocus],
+    [data, setFocus]
   );
 
   useEffect(() => {
-    reducedRef.current =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    reducedRef.current = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!autoplay || reducedRef.current || count < 2) return;
     const root = rootRef.current;
     let hovered = false;
@@ -327,7 +315,7 @@ const DepthCarousel = ({
         () => {
           if (!hovered && !focused) navigateBy(1);
         },
-        Math.max(cfgRef.current.autoplayDelay, 600),
+        Math.max(cfgRef.current.autoplayDelay, 600)
       );
     };
     const onEnter = () => {
@@ -342,36 +330,23 @@ const DepthCarousel = ({
     const onFocusOut = () => {
       focused = false;
     };
-    root?.addEventListener("mouseenter", onEnter);
-    root?.addEventListener("mouseleave", onLeave);
-    root?.addEventListener("focusin", onFocusIn);
-    root?.addEventListener("focusout", onFocusOut);
+    root?.addEventListener('mouseenter', onEnter);
+    root?.addEventListener('mouseleave', onLeave);
+    root?.addEventListener('focusin', onFocusIn);
+    root?.addEventListener('focusout', onFocusOut);
     start();
     return () => {
       stop();
-      root?.removeEventListener("mouseenter", onEnter);
-      root?.removeEventListener("mouseleave", onLeave);
-      root?.removeEventListener("focusin", onFocusIn);
-      root?.removeEventListener("focusout", onFocusOut);
+      root?.removeEventListener('mouseenter', onEnter);
+      root?.removeEventListener('mouseleave', onLeave);
+      root?.removeEventListener('focusin', onFocusIn);
+      root?.removeEventListener('focusout', onFocusOut);
     };
   }, [autoplay, autoplayDelay, count, navigateBy]);
 
   useEffect(() => {
     layout(posRef.current);
-  }, [
-    layout,
-    depth,
-    spread,
-    tilt,
-    tiltDirection,
-    visibleCards,
-    falloff,
-    blur,
-    cardWidth,
-    cardHeight,
-    radius,
-    count,
-  ]);
+  }, [layout, depth, spread, tilt, tiltDirection, visibleCards, falloff, blur, cardWidth, cardHeight, radius, count]);
 
   useEffect(
     () => () => {
@@ -379,17 +354,17 @@ const DepthCarousel = ({
       if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
       if (autoTimerRef.current) clearInterval(autoTimerRef.current);
     },
-    [],
+    []
   );
 
   return (
     <div
       ref={rootRef}
       className={`depth-carousel ${className}`.trim()}
-      style={{ "--dc-perspective": `${perspective}px` }}
+      style={{ '--dc-perspective': `${perspective}px` }}
       role="group"
       aria-roledescription="carousel"
-      aria-label="Galeri proyek pilihan"
+      aria-label="Depth carousel"
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -402,45 +377,19 @@ const DepthCarousel = ({
           <div
             key={item.id ?? i}
             className="depth-carousel__card"
-            ref={(el) => (cardRefs.current[i] = el)}
-            style={{
-              width: cardWidth,
-              height: cardHeight,
-              borderRadius: radius,
-            }}
+            ref={el => (cardRefs.current[i] = el)}
+            style={{ width: cardWidth, height: cardHeight, borderRadius: radius }}
             aria-roledescription="slide"
-            aria-label={`${i + 1} dari ${count}: ${item.title || item.alt || ""}`}
+            aria-label={`${i + 1} of ${count}`}
             aria-hidden={active !== i}
             onClick={() => onCardClick(i)}
           >
-            <img
-              className="depth-carousel__img"
-              src={item.image}
-              alt={item.alt || item.title || ""}
-              loading="eager"
-              decoding="async"
-              draggable={false}
-            />
+            <img className="depth-carousel__img" src={item.image} alt={item.alt || ''} draggable={false} />
             <span
               className="depth-carousel__tint"
-              ref={(el) => (overlayRefs.current[i] = el)}
+              ref={el => (overlayRefs.current[i] = el)}
               style={{ background: tint }}
             />
-            {(item.title || item.subtitle) && (
-              <div className="depth-carousel__caption">
-                {item.subtitle && (
-                  <span className="depth-carousel__meta">{item.subtitle}</span>
-                )}
-                {item.title && (
-                  <h3 className="depth-carousel__title">{item.title}</h3>
-                )}
-                {active === i && (
-                  <span className="depth-carousel__cta">
-                    Ketuk untuk detail proyek →
-                  </span>
-                )}
-              </div>
-            )}
           </div>
         ))}
       </div>
@@ -450,7 +399,7 @@ const DepthCarousel = ({
           <button
             type="button"
             className="depth-carousel__arrow depth-carousel__arrow--prev"
-            aria-label="Proyek sebelumnya"
+            aria-label="Previous slide"
             onClick={() => navigateBy(-1)}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -467,7 +416,7 @@ const DepthCarousel = ({
           <button
             type="button"
             className="depth-carousel__arrow depth-carousel__arrow--next"
-            aria-label="Proyek berikutnya"
+            aria-label="Next slide"
             onClick={() => navigateBy(1)}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -485,19 +434,15 @@ const DepthCarousel = ({
       )}
 
       {showIndicators && count > 1 && (
-        <div
-          className="depth-carousel__dots"
-          role="tablist"
-          aria-label="Slide proyek"
-        >
+        <div className="depth-carousel__dots" role="tablist" aria-label="Slides">
           {data.map((item, i) => (
             <button
               key={item.id ?? i}
               type="button"
               role="tab"
               aria-selected={active === i}
-              aria-label={`Pilih proyek ${i + 1}`}
-              className={`depth-carousel__dot${active === i ? " is-active" : ""}`}
+              aria-label={`Go to slide ${i + 1}`}
+              className={`depth-carousel__dot${active === i ? ' is-active' : ''}`}
               onClick={() => setFocus(i, true)}
             />
           ))}
