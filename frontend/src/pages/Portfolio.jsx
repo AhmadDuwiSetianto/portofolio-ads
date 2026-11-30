@@ -1,15 +1,33 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import api from "../api";
 import AccordionGallery from "../components/AccordionGallery";
 import AnimatedList from "../components/AnimatedList";
 import DarkVeil from "../components/DarkVeil";
 import Folder from "../components/Folder";
+import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
+import SmokeCursor from "../components/SmokeCursor";
 import "../components/SkillsHorizontal.css";
 
-// Lazy-load modul berat (Three.js & Canvas) setelah First Paint agar TBT = 0ms & mobile tidak patah-patah
-const LanyardCanvas = lazy(() => import("../components/LanyardCanvas"));
-const SmokeCursor = lazy(() => import("../components/SmokeCursor"));
+const API_ORIGIN = (
+  import.meta.env.VITE_API_URL || "https://portofolio-ads-api.wasmer.app/api"
+).replace(/\/api\/?$/, "");
+
+const resolveAssetUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(trimmed)) {
+    return trimmed.replace(
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i,
+      API_ORIGIN,
+    );
+  }
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  return `${API_ORIGIN}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+};
 
 const DEFAULT_PROGRAMMING_SKILLS = [
   {
@@ -168,7 +186,7 @@ const detectSkillCategory = (skill) => {
   return "programming";
 };
 
-const smoothScrollToY = (targetY, duration = 850) => {
+const smoothScrollToY = (targetY, duration = 750) => {
   const startY = window.scrollY;
   const diff = targetY - startY;
   if (Math.abs(diff) < 2) return;
@@ -192,6 +210,7 @@ const smoothScrollToY = (targetY, duration = 850) => {
 
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
+  const projectScrollRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -203,9 +222,9 @@ export default function Portfolio({ currentRoute }) {
     () => localStorage.getItem("theme") || "dark",
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
-  const [effectsReady, setEffectsReady] = useState(false);
+  const [heroInView, setHeroInView] = useState(true);
 
-  // SEO Metadata & Structured Data (JSON-LD) untuk skor SEO 100%
+  // SEO Metadata & JSON-LD Schema
   useEffect(() => {
     document.title =
       "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
@@ -265,24 +284,25 @@ export default function Portfolio({ currentRoute }) {
     }
   }, []);
 
-  // Muat LanyardCanvas & SmokeCursor tepat setelah First Paint agar mobile kencang
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 860);
     window.addEventListener("resize", onResize, { passive: true });
-
-    let timer = null;
-    const raf = requestAnimationFrame(() => {
-      timer = setTimeout(() => setEffectsReady(true), 80);
-    });
-
-    return () => {
-      cancelAnimationFrame(raf);
-      if (timer) clearTimeout(timer);
-      window.removeEventListener("resize", onResize);
-    };
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Ambil data database secara paralel dengan fallback aman
+  // Pantau visibilitas Hero: nonaktifkan beban 3D Lanyard saat user scroll ke bawah agar halaman ringan 60fps
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setHeroInView(entry.isIntersecting),
+      { threshold: 0.05 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  // Ambil data database secara paralel
   useEffect(() => {
     Promise.allSettled([
       api.get("/skills"),
@@ -325,28 +345,15 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [apiSkills]);
 
-  /* Full AOS 2 Arah: Aktif berulang kali saat scroll ke bawah maupun ke atas (Desktop & Mobile) */
+  /* AOS 2 Arah: Murni IntersectionObserver (nol layout reflow saat scroll sehingga tidak patah-patah) */
   useEffect(() => {
     const aosElements = Array.from(document.querySelectorAll("[data-aos]"));
     if (!aosElements.length) return;
 
     aosElements.forEach((el) => {
-      const delay = Number(el.getAttribute("data-aos-delay") || 0);
+      const delay = Math.min(Number(el.getAttribute("data-aos-delay") || 0), 320);
       el.style.setProperty("--aos-delay", `${delay}ms`);
     });
-
-    const syncAosVisibility = () => {
-      const vh = window.innerHeight || document.documentElement.clientHeight;
-      aosElements.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        const isVisible = rect.top < vh * 0.95 && rect.bottom > vh * 0.03;
-        if (isVisible) {
-          el.classList.add("aos-animate");
-        } else {
-          el.classList.remove("aos-animate");
-        }
-      });
-    };
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -360,35 +367,13 @@ export default function Portfolio({ currentRoute }) {
       },
       {
         threshold: 0.05,
-        rootMargin: "0px 0px -20px 0px",
+        rootMargin: "0px 0px -16px 0px",
       },
     );
 
     aosElements.forEach((el) => observer.observe(el));
 
-    let aosTicking = false;
-    const onScrollAos = () => {
-      if (!aosTicking) {
-        aosTicking = true;
-        requestAnimationFrame(() => {
-          aosTicking = false;
-          syncAosVisibility();
-        });
-      }
-    };
-
-    const initRaf = requestAnimationFrame(syncAosVisibility);
-    window.addEventListener("scroll", onScrollAos, { passive: true });
-    window.addEventListener("touchmove", onScrollAos, { passive: true });
-    window.addEventListener("resize", syncAosVisibility, { passive: true });
-
-    return () => {
-      cancelAnimationFrame(initRaf);
-      observer.disconnect();
-      window.removeEventListener("scroll", onScrollAos);
-      window.removeEventListener("touchmove", onScrollAos);
-      window.removeEventListener("resize", syncAosVisibility);
-    };
+    return () => observer.disconnect();
   }, [programmingSkills, officeSkills, certificates, projects]);
 
   /* Scroll progress & active chapter tracking */
@@ -450,7 +435,7 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [certificates, projects]);
 
-  const handleSmoothAnchor = (e, selector, duration = 900) => {
+  const handleSmoothAnchor = (e, selector, duration = 750) => {
     e.preventDefault();
     if (selector === "#/" || selector === "#hero") {
       smoothScrollToY(0, duration);
@@ -469,14 +454,27 @@ export default function Portfolio({ currentRoute }) {
     setTimeout(() => setTersalin(false), 2200);
   };
 
+  const scrollProjectsBy = (dir) => {
+    const el = projectScrollRef.current;
+    if (!el) return;
+    const step = Math.max(260, el.clientWidth * 0.75);
+    el.scrollBy({
+      left: dir === "left" ? -step : step,
+      behavior: "smooth",
+    });
+  };
+
   const folderCertItems = useMemo(
     () =>
-      certificates.slice(0, 6).map((cert) => ({
-        id: cert.id,
-        title: cert.title,
-        description: `${cert.issuer}${cert.issued_date ? ` · ${cert.issued_date}` : ""}`,
-        image: cert.image_url || undefined,
-      })),
+      certificates.slice(0, 6).map((cert) => {
+        const rawImg = cert.image_url || cert.image || cert.file_url;
+        return {
+          id: cert.id,
+          title: cert.title,
+          description: `${cert.issuer}${cert.issued_date ? ` · ${cert.issued_date}` : ""}`,
+          image: resolveAssetUrl(rawImg) || undefined,
+        };
+      }),
     [certificates],
   );
 
@@ -485,12 +483,15 @@ export default function Portfolio({ currentRoute }) {
       projects.slice(0, 6).map((p) => {
         const stackLabel =
           (p.tags || []).slice(0, 3).join(" / ") || "Proyek Web";
+        const rawImg = p.image_url || p.image || p.thumbnail;
         return {
           id: p.id,
-          image: p.image_url || makeProjectFallback(p.title, stackLabel),
+          image:
+            resolveAssetUrl(rawImg) ||
+            makeProjectFallback(p.title, stackLabel),
           label: p.title,
           issuer: stackLabel,
-          meta: p.summary,
+          meta: p.summary || p.description,
           link: `#/projects/${p.id}`,
         };
       }),
@@ -523,14 +524,16 @@ export default function Portfolio({ currentRoute }) {
   );
 
   const isDark = themeMode === "dark";
+  // Lebar minimum trek proyek agar bisa digeser kiri-kanan dengan mulus
+  const projectsTrackMinWidth = useMemo(() => {
+    if (accordionProjects.length <= 1) return "100%";
+    const perCard = isMobile ? 250 : 320;
+    return `${Math.max(accordionProjects.length * perCard, 680)}px`;
+  }, [accordionProjects.length, isMobile]);
 
   return (
     <>
-      {effectsReady && (
-        <Suspense fallback={null}>
-          <SmokeCursor />
-        </Suspense>
-      )}
+      <SmokeCursor />
 
       <div
         id="scroll-progress"
@@ -552,7 +555,7 @@ export default function Portfolio({ currentRoute }) {
             href={ch.href}
             aria-label={ch.label}
             className={activeSection === ch.href ? "active" : ""}
-            onClick={(e) => handleSmoothAnchor(e, ch.href, 850)}
+            onClick={(e) => handleSmoothAnchor(e, ch.href, 750)}
           >
             <span className="rail-label">{ch.label}</span>
             <i className="rail-dot" aria-hidden="true" />
@@ -562,39 +565,43 @@ export default function Portfolio({ currentRoute }) {
 
       {/* 1 BACKGROUND DARKVEIL UNTUK HERO DAN SELURUH ALUR STORYTELLING */}
       <div className="unified-darkveil-stage">
-        <div className="unified-darkveil-sticky" aria-hidden="true">
+        <div
+          className="unified-darkveil-sticky"
+          aria-hidden="true"
+          style={{
+            background: isDark
+              ? "radial-gradient(ellipse at 50% 18%, rgba(79, 70, 229, 0.22) 0%, #070a14 72%)"
+              : "radial-gradient(ellipse at 50% 18%, #e0e7ff 0%, #f8fafc 72%)",
+          }}
+        >
           <DarkVeil
             color="#4f46e5"
-            speed={isMobile ? 0.35 : 0.5}
+            speed={isMobile ? 0.25 : 0.45}
             scale={1.05}
             flow={1}
-            sheen={isMobile ? 0.25 : 0.35}
-            glow={isMobile ? 0.3 : 0.42}
-            grain={isMobile ? 0 : 0.025}
-            quality={isMobile ? 0.32 : 0.55}
-            mouseInteraction={true}
+            sheen={isMobile ? 0.2 : 0.35}
+            glow={isMobile ? 0.25 : 0.42}
+            grain={0}
+            quality={isMobile ? 0.24 : 0.48}
+            mouseInteraction={!isMobile}
             mouseStrength={1}
-            intro={true}
+            intro={false}
             fade={0}
             opacity={isDark ? 0.95 : 0.45}
             lightMode={!isDark}
           />
         </div>
 
-        {/* CHAPTER 00: HERO (PROLOGUE) */}
+        {/* CHAPTER 00: HERO (PROLOGUE) — Lanyard langsung di-render tanpa delay */}
         <section id="hero" ref={heroRef} aria-label="Beranda">
-          {effectsReady && (
-            <Suspense fallback={null}>
-              <LanyardCanvas heroRef={heroRef} />
-            </Suspense>
-          )}
+          {heroInView && <LanyardCanvas heroRef={heroRef} />}
 
           <div className="hc">
             <div>
               <h1>
                 <span
                   data-aos="fade-up"
-                  data-aos-delay="120"
+                  data-aos-delay="60"
                   style={{ display: "inline-block" }}
                 >
                   Siap mendukung
@@ -602,14 +609,14 @@ export default function Portfolio({ currentRoute }) {
                 <span
                   className="accent-word"
                   data-aos="fade-up"
-                  data-aos-delay="200"
+                  data-aos-delay="120"
                   style={{ display: "inline-block" }}
                 >
                   operasional
                 </span>{" "}
                 <span
                   data-aos="fade-up"
-                  data-aos-delay="280"
+                  data-aos-delay="180"
                   style={{ display: "inline-block" }}
                 >
                   IT &amp; administrasi.
@@ -619,7 +626,7 @@ export default function Portfolio({ currentRoute }) {
               <p
                 className="mu hero-desc"
                 data-aos="fade-up"
-                data-aos-delay="360"
+                data-aos-delay="220"
               >
                 Halo, saya Ahmad, lulusan Teknologi Informasi yang tertarik
                 berkarier sebagai Staff IT maupun staf administrasi. Saya
@@ -634,7 +641,7 @@ export default function Portfolio({ currentRoute }) {
                   href="#/projects"
                   aria-label="Lihat daftar proyek"
                   data-aos="fade-up"
-                  data-aos-delay="440"
+                  data-aos-delay="260"
                 >
                   <span>Lihat Proyek</span>
                   <span
@@ -650,8 +657,8 @@ export default function Portfolio({ currentRoute }) {
                   href="#about"
                   aria-label="Gulir ke bagian Tentang Saya"
                   data-aos="fade-up"
-                  data-aos-delay="500"
-                  onClick={(e) => handleSmoothAnchor(e, "#about", 900)}
+                  data-aos-delay="300"
+                  onClick={(e) => handleSmoothAnchor(e, "#about", 750)}
                 >
                   <span>Tentang Saya</span>
                 </a>
@@ -670,13 +677,13 @@ export default function Portfolio({ currentRoute }) {
                   <span className="story-eyebrow mono" data-aos="fade-up">
                     Bab 01 · Profil &amp; Tujuan
                   </span>
-                  <h2 data-aos="fade-up" data-aos-delay="70">
+                  <h2 data-aos="fade-up" data-aos-delay="60">
                     Tentang Saya
                   </h2>
                   <p
                     className="mu story-lead"
                     data-aos="fade-up"
-                    data-aos-delay="130"
+                    data-aos-delay="100"
                   >
                     Saya memiliki latar belakang pendidikan Teknologi Informasi
                     dan tertarik berkarier sebagai Staff IT maupun staf
@@ -689,7 +696,7 @@ export default function Portfolio({ currentRoute }) {
                 <span
                   className="mono mu"
                   data-aos="fade-up"
-                  data-aos-delay="160"
+                  data-aos-delay="120"
                 >
                   Pekalongan, Jawa Tengah · Indonesia
                 </span>
@@ -698,17 +705,9 @@ export default function Portfolio({ currentRoute }) {
               <div
                 style={{ display: "flex", flexDirection: "column", gap: 18 }}
               >
-                <div className="c" data-aos="fade-up" data-aos-delay="180">
-                  <p
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="210"
-                  >
-                    Prinsip Kerja
-                  </p>
+                <div className="c" data-aos="fade-up" data-aos-delay="140">
+                  <p className="mono mu">Prinsip Kerja</p>
                   <h3
-                    data-aos="fade-up"
-                    data-aos-delay="250"
                     style={{
                       fontSize: "clamp(22px, 2.6vw, 30px)",
                       margin: "12px 0 16px",
@@ -717,12 +716,7 @@ export default function Portfolio({ currentRoute }) {
                     “Bekerja dengan teliti, berpikir terstruktur, dan terus
                     belajar.”
                   </h3>
-                  <p
-                    className="mu"
-                    data-aos="fade-up"
-                    data-aos-delay="290"
-                    style={{ margin: 0 }}
-                  >
+                  <p className="mu" style={{ margin: 0 }}>
                     Saya merupakan lulusan S1 Teknologi Informasi yang memiliki
                     minat pada bidang teknologi informasi dan administrasi. Saya
                     memiliki pemahaman penggunaan komputer dan aplikasi
@@ -734,51 +728,17 @@ export default function Portfolio({ currentRoute }) {
                 </div>
 
                 <div className="mt" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                  <div className="c" data-aos="fade-right" data-aos-delay="310">
-                    <p
-                      className="mono mu"
-                      data-aos="fade-up"
-                      data-aos-delay="340"
-                    >
-                      Komitmen
-                    </p>
-                    <div
-                      className="num"
-                      data-aos="fade-up"
-                      data-aos-delay="370"
-                    >
-                      100%
-                    </div>
-                    <p
-                      className="mu"
-                      data-aos="fade-up"
-                      data-aos-delay="400"
-                      style={{ margin: 0, fontSize: 13.5 }}
-                    >
+                  <div className="c" data-aos="fade-right" data-aos-delay="160">
+                    <p className="mono mu">Komitmen</p>
+                    <div className="num">100%</div>
+                    <p className="mu" style={{ margin: 0, fontSize: 13.5 }}>
                       Ketelitian, tanggung jawab, dan kemauan belajar.
                     </p>
                   </div>
-                  <div className="c" data-aos="fade-left" data-aos-delay="350">
-                    <p
-                      className="mono mu"
-                      data-aos="fade-up"
-                      data-aos-delay="380"
-                    >
-                      Pengembangan
-                    </p>
-                    <div
-                      className="num"
-                      data-aos="fade-up"
-                      data-aos-delay="410"
-                    >
-                      IT
-                    </div>
-                    <p
-                      className="mu"
-                      data-aos="fade-up"
-                      data-aos-delay="440"
-                      style={{ margin: 0, fontSize: 13.5 }}
-                    >
+                  <div className="c" data-aos="fade-left" data-aos-delay="200">
+                    <p className="mono mu">Pengembangan</p>
+                    <div className="num">IT</div>
+                    <p className="mu" style={{ margin: 0, fontSize: 13.5 }}>
                       Teknologi Informasi &amp; Administrasi.
                     </p>
                   </div>
@@ -791,7 +751,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 02: SKILLS DENGAN REACT BITS <AnimatedList /> */}
+          {/* CHAPTER 02: SKILLS */}
           <section className="s story-chapter" id="skills">
             <div className="w">
               <div className="sh">
@@ -799,13 +759,13 @@ export default function Portfolio({ currentRoute }) {
                   <span className="story-eyebrow mono" data-aos="fade-up">
                     Bab 02 · Keahlian
                   </span>
-                  <h2 data-aos="fade-up" data-aos-delay="70">
+                  <h2 data-aos="fade-up" data-aos-delay="60">
                     Keahlian
                   </h2>
                   <p
                     className="mu story-lead"
                     data-aos="fade-up"
-                    data-aos-delay="130"
+                    data-aos-delay="100"
                   >
                     Kemampuan dasar teknologi informasi dan administrasi yang
                     dapat mendukung pekerjaan teknis maupun kegiatan operasional
@@ -815,7 +775,7 @@ export default function Portfolio({ currentRoute }) {
                 <span
                   className="mono mu"
                   data-aos="fade-up"
-                  data-aos-delay="160"
+                  data-aos-delay="120"
                 >
                   Teknologi Informasi &amp; Administrasi
                 </span>
@@ -825,17 +785,11 @@ export default function Portfolio({ currentRoute }) {
                 <div
                   className="skills-col"
                   data-aos="fade-right"
-                  data-aos-delay="180"
+                  data-aos-delay="140"
                 >
                   <div className="skills-col-header">
-                    <h3 data-aos="fade-up" data-aos-delay="210">
-                      Dasar IT &amp; Komputer
-                    </h3>
-                    <span
-                      className="skills-col-badge mono"
-                      data-aos="fade-up"
-                      data-aos-delay="240"
-                    >
+                    <h3>Dasar IT &amp; Komputer</h3>
+                    <span className="skills-col-badge mono">
                       01 · {programmingSkills.length} Keahlian
                     </span>
                   </div>
@@ -845,7 +799,7 @@ export default function Portfolio({ currentRoute }) {
                     renderItem={renderSkillRow}
                     animation="pop"
                     animateOnce={false}
-                    stagger={0.05}
+                    stagger={0.04}
                     theme={themeMode}
                     accentColor={isDark ? "#3b82f6" : "#2563eb"}
                     width="100%"
@@ -856,11 +810,7 @@ export default function Portfolio({ currentRoute }) {
                     fadeSize={44}
                   />
 
-                  <div
-                    className="skills-col-hint mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="280"
-                  >
+                  <div className="skills-col-hint mono mu">
                     <span>
                       Arahkan kursor, gulir, atau gunakan tombol panah ↑↓
                     </span>
@@ -871,17 +821,11 @@ export default function Portfolio({ currentRoute }) {
                 <div
                   className="skills-col"
                   data-aos="fade-left"
-                  data-aos-delay="220"
+                  data-aos-delay="180"
                 >
                   <div className="skills-col-header">
-                    <h3 data-aos="fade-up" data-aos-delay="250">
-                      Administrasi Perkantoran
-                    </h3>
-                    <span
-                      className="skills-col-badge mono"
-                      data-aos="fade-up"
-                      data-aos-delay="280"
-                    >
+                    <h3>Administrasi Perkantoran</h3>
+                    <span className="skills-col-badge mono">
                       02 · {officeSkills.length} Keahlian
                     </span>
                   </div>
@@ -891,7 +835,7 @@ export default function Portfolio({ currentRoute }) {
                     renderItem={renderSkillRow}
                     animation="pop"
                     animateOnce={false}
-                    stagger={0.05}
+                    stagger={0.04}
                     theme={themeMode}
                     accentColor={isDark ? "#3b82f6" : "#2563eb"}
                     width="100%"
@@ -902,11 +846,7 @@ export default function Portfolio({ currentRoute }) {
                     fadeSize={44}
                   />
 
-                  <div
-                    className="skills-col-hint mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="320"
-                  >
+                  <div className="skills-col-hint mono mu">
                     <span>
                       Arahkan kursor, gulir, atau gunakan tombol panah ↑↓
                     </span>
@@ -944,7 +884,7 @@ export default function Portfolio({ currentRoute }) {
                   </span>
                   <h2
                     data-aos="fade-up"
-                    data-aos-delay="70"
+                    data-aos-delay="60"
                     style={{ fontSize: isMobile ? 22 : undefined, margin: 0 }}
                   >
                     Sertifikat &amp; Pelatihan
@@ -952,7 +892,7 @@ export default function Portfolio({ currentRoute }) {
                   <span
                     className="mono mu"
                     data-aos="fade-up"
-                    data-aos-delay="120"
+                    data-aos-delay="100"
                     style={{
                       display: "block",
                       fontSize: isMobile ? 10.5 : 13,
@@ -967,7 +907,7 @@ export default function Portfolio({ currentRoute }) {
                   href="#/certificates"
                   aria-label="Lihat semua sertifikat"
                   data-aos="fade-left"
-                  data-aos-delay="150"
+                  data-aos-delay="120"
                   style={{
                     flexShrink: 0,
                     whiteSpace: "nowrap",
@@ -1004,7 +944,7 @@ export default function Portfolio({ currentRoute }) {
                   <div
                     className="cert-folder-stage"
                     data-aos="zoom-in"
-                    data-aos-delay="170"
+                    data-aos-delay="140"
                     style={{
                       width: "100%",
                       paddingTop: isMobile ? 36 : 52,
@@ -1048,8 +988,6 @@ export default function Portfolio({ currentRoute }) {
                     </div>
                     <p
                       className="mono mu"
-                      data-aos="fade-up"
-                      data-aos-delay="220"
                       style={{
                         margin: 0,
                         fontSize: isMobile ? 11 : 12.5,
@@ -1068,7 +1006,7 @@ export default function Portfolio({ currentRoute }) {
                         aria-label={`Detail sertifikat ${cert.title}`}
                         className="c cert-horizontal-card"
                         data-aos="fade-up"
-                        data-aos-delay={180 + i * 70}
+                        data-aos-delay={Math.min(120 + i * 50, 300)}
                       >
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <span
@@ -1128,7 +1066,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS */}
+          {/* CHAPTER 04: PROJECTS (DAPAT DIGESER KIRI/KANAN DI DESKTOP & MOBILE) */}
           <section className="s story-chapter" id="projects">
             <div className="w">
               <div className="sh">
@@ -1136,35 +1074,84 @@ export default function Portfolio({ currentRoute }) {
                   <span className="story-eyebrow mono" data-aos="fade-up">
                     Bab 04 · Karya Terpilih
                   </span>
-                  <h2 data-aos="fade-up" data-aos-delay="70">
+                  <h2 data-aos="fade-up" data-aos-delay="60">
                     Proyek Pilihan
                   </h2>
                   <span
                     className="mono mu"
                     data-aos="fade-up"
-                    data-aos-delay="120"
+                    data-aos-delay="100"
                   >
                     {isMobile
-                      ? "Ketuk kartu untuk memperluas · Ketuk lagi untuk detail"
-                      : "Arahkan kursor untuk memperluas · Klik untuk melihat detail proyek"}
+                      ? "Geser ke kiri / kanan · Ketuk kartu untuk detail"
+                      : "Geser kiri/kanan atau arahkan kursor · Klik untuk detail proyek"}
                   </span>
                 </div>
-                <a
-                  className="btn sm"
-                  href="#/projects"
-                  aria-label="Lihat semua proyek"
-                  data-aos="fade-left"
-                  data-aos-delay="150"
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
                 >
-                  <span>Semua proyek ({projects.length})</span>
-                  <span
-                    className="ms"
-                    style={{ fontSize: 15 }}
-                    aria-hidden="true"
+                  {accordionProjects.length > 1 && (
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn sm"
+                        aria-label="Geser proyek ke kiri"
+                        onClick={() => scrollProjectsBy("left")}
+                        style={{ padding: "6px 10px" }}
+                      >
+                        <span
+                          className="ms"
+                          style={{ fontSize: 16 }}
+                          aria-hidden="true"
+                        >
+                          chevron_left
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        aria-label="Geser proyek ke kanan"
+                        onClick={() => scrollProjectsBy("right")}
+                        style={{ padding: "6px 10px" }}
+                      >
+                        <span
+                          className="ms"
+                          style={{ fontSize: 16 }}
+                          aria-hidden="true"
+                        >
+                          chevron_right
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                  <a
+                    className="btn sm"
+                    href="#/projects"
+                    aria-label="Lihat semua proyek"
+                    data-aos="fade-left"
+                    data-aos-delay="120"
                   >
-                    arrow_forward
-                  </span>
-                </a>
+                    <span>Semua proyek ({projects.length})</span>
+                    <span
+                      className="ms"
+                      style={{ fontSize: 15 }}
+                      aria-hidden="true"
+                    >
+                      arrow_forward
+                    </span>
+                  </a>
+                </div>
               </div>
 
               {accordionProjects.length === 0 ? (
@@ -1174,18 +1161,29 @@ export default function Portfolio({ currentRoute }) {
               ) : (
                 <div
                   id="projects-gallery-wrap"
+                  ref={projectScrollRef}
                   data-aos="zoom-in"
-                  data-aos-delay="180"
+                  data-aos-delay="140"
+                  style={{
+                    width: "100%",
+                    overflowX: "auto",
+                    overflowY: "hidden",
+                    WebkitOverflowScrolling: "touch",
+                    scrollBehavior: "smooth",
+                    paddingBottom: 10,
+                  }}
                 >
-                  <AccordionGallery
-                    items={accordionProjects}
-                    defaultIndex={Math.min(1, accordionProjects.length - 1)}
-                    expandRatio={0.52}
-                    trigger={isMobile ? "click" : "hover"}
-                    onItemClick={(item) => {
-                      window.location.hash = `#/projects/${item.id}`;
-                    }}
-                  />
+                  <div style={{ minWidth: projectsTrackMinWidth }}>
+                    <AccordionGallery
+                      items={accordionProjects}
+                      defaultIndex={Math.min(1, accordionProjects.length - 1)}
+                      expandRatio={0.52}
+                      trigger={isMobile ? "click" : "hover"}
+                      onItemClick={(item) => {
+                        window.location.hash = `#/projects/${item.id}`;
+                      }}
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -1203,14 +1201,14 @@ export default function Portfolio({ currentRoute }) {
                   <span className="story-eyebrow mono" data-aos="fade-up">
                     Bab 05 · Perjalanan
                   </span>
-                  <h2 data-aos="fade-up" data-aos-delay="70">
+                  <h2 data-aos="fade-up" data-aos-delay="60">
                     Pendidikan &amp; Pengalaman
                   </h2>
                 </div>
                 <span
                   className="mono mu"
                   data-aos="fade-up"
-                  data-aos-delay="120"
+                  data-aos-delay="100"
                 >
                   Riwayat Pendidikan dan Pengalaman
                 </span>
@@ -1221,7 +1219,7 @@ export default function Portfolio({ currentRoute }) {
                     className="c"
                     key={item.period}
                     data-aos={idx % 2 === 0 ? "fade-right" : "fade-left"}
-                    data-aos-delay={140 + idx * 95}
+                    data-aos-delay={100 + idx * 70}
                   >
                     <div
                       style={{
@@ -1231,35 +1229,15 @@ export default function Portfolio({ currentRoute }) {
                         gap: 8,
                       }}
                     >
-                      <span
-                        className="mono"
-                        data-aos="fade-up"
-                        data-aos-delay={170 + idx * 95}
-                        style={{ color: "var(--ac)" }}
-                      >
+                      <span className="mono" style={{ color: "var(--ac)" }}>
                         {item.period}
                       </span>
-                      <span
-                        className="mono mu"
-                        data-aos="fade-up"
-                        data-aos-delay={190 + idx * 95}
-                      >
-                        {item.place}
-                      </span>
+                      <span className="mono mu">{item.place}</span>
                     </div>
-                    <h4
-                      data-aos="fade-up"
-                      data-aos-delay={210 + idx * 95}
-                      style={{ fontSize: 20, margin: "8px 0" }}
-                    >
+                    <h4 style={{ fontSize: 20, margin: "8px 0" }}>
                       {item.role}
                     </h4>
-                    <p
-                      className="mu"
-                      data-aos="fade-up"
-                      data-aos-delay={240 + idx * 95}
-                      style={{ margin: 0, fontSize: 14.5 }}
-                    >
+                    <p className="mu" style={{ margin: 0, fontSize: 14.5 }}>
                       {item.desc}
                     </p>
                   </div>
@@ -1288,7 +1266,7 @@ export default function Portfolio({ currentRoute }) {
               </span>
               <h2
                 data-aos="fade-up"
-                data-aos-delay="80"
+                data-aos-delay="60"
                 style={{
                   fontSize: "clamp(32px, 5vw, 60px)",
                   textTransform: "uppercase",
@@ -1299,7 +1277,7 @@ export default function Portfolio({ currentRoute }) {
               <p
                 className="mu"
                 data-aos="fade-up"
-                data-aos-delay="140"
+                data-aos-delay="100"
                 style={{ margin: "18px auto 34px", maxWidth: 480 }}
               >
                 Saya terbuka terhadap kesempatan kerja di bidang Staff IT maupun
@@ -1307,17 +1285,9 @@ export default function Portfolio({ currentRoute }) {
                 peluang dan kebutuhan perusahaan.
               </p>
               <div className="g4" style={{ textAlign: "left" }}>
-                <div className="c" data-aos="fade-up" data-aos-delay="180">
+                <div className="c" data-aos="fade-up" data-aos-delay="120">
+                  <p className="mono mu">Email</p>
                   <p
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="210"
-                  >
-                    Email
-                  </p>
-                  <p
-                    data-aos="fade-up"
-                    data-aos-delay="240"
                     style={{
                       font: '500 15.5px "Space Grotesk"',
                       margin: "8px 0 14px",
@@ -1329,8 +1299,6 @@ export default function Portfolio({ currentRoute }) {
                     type="button"
                     className="btn"
                     aria-label="Salin alamat email"
-                    data-aos="fade-up"
-                    data-aos-delay="270"
                     onClick={copyEmail}
                   >
                     <span
@@ -1343,17 +1311,9 @@ export default function Portfolio({ currentRoute }) {
                     <span>{copied ? "Tersalin" : "Salin email"}</span>
                   </button>
                 </div>
-                <div className="c" data-aos="fade-up" data-aos-delay="240">
+                <div className="c" data-aos="fade-up" data-aos-delay="160">
+                  <p className="mono mu">WhatsApp</p>
                   <p
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="270"
-                  >
-                    WhatsApp
-                  </p>
-                  <p
-                    data-aos="fade-up"
-                    data-aos-delay="300"
                     style={{
                       font: '500 15.5px "Space Grotesk"',
                       margin: "8px 0 14px",
@@ -1364,8 +1324,6 @@ export default function Portfolio({ currentRoute }) {
                   <a
                     className="btn"
                     aria-label="Hubungi lewat WhatsApp"
-                    data-aos="fade-up"
-                    data-aos-delay="330"
                     href="https://wa.me/6285640636177"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1384,21 +1342,13 @@ export default function Portfolio({ currentRoute }) {
                   className="c"
                   aria-label="Profil LinkedIn Ahmad Duwi Setianto"
                   data-aos="fade-up"
-                  data-aos-delay="300"
+                  data-aos-delay="200"
                   href="https://www.linkedin.com/in/ahmad-duwi-setianto-47970228b/"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
+                  <p className="mono mu">LinkedIn</p>
                   <p
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="330"
-                  >
-                    LinkedIn
-                  </p>
-                  <p
-                    data-aos="fade-up"
-                    data-aos-delay="360"
                     style={{
                       font: '500 15.5px "Space Grotesk"',
                       margin: "8px 0 0",
@@ -1411,21 +1361,13 @@ export default function Portfolio({ currentRoute }) {
                   className="c"
                   aria-label="Profil GitHub Ahmad Duwi Setianto"
                   data-aos="fade-up"
-                  data-aos-delay="360"
+                  data-aos-delay="240"
                   href="https://github.com/AhmadDuwiSetianto"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
+                  <p className="mono mu">GitHub</p>
                   <p
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="390"
-                  >
-                    GitHub
-                  </p>
-                  <p
-                    data-aos="fade-up"
-                    data-aos-delay="420"
                     style={{
                       font: '500 15.5px "Space Grotesk"',
                       margin: "8px 0 0",
@@ -1440,24 +1382,15 @@ export default function Portfolio({ currentRoute }) {
         </main>
 
         {/* FOOTER */}
-        <footer className="mono" data-aos="fade-up" data-aos-delay="80">
-          <span data-aos="fade-up" data-aos-delay="140">
-            © 2026 Ahmad Duwi Setianto
-          </span>
-          <a
-            href="#/admin"
-            aria-label="Masuk ke Panel Admin"
-            data-aos="fade-up"
-            data-aos-delay="200"
-          >
+        <footer className="mono" data-aos="fade-up" data-aos-delay="60">
+          <span>© 2026 Ahmad Duwi Setianto</span>
+          <a href="#/admin" aria-label="Masuk ke Panel Admin">
             Panel Admin
           </a>
           <a
             href="#/"
             aria-label="Kembali ke bagian atas halaman"
-            data-aos="fade-up"
-            data-aos-delay="260"
-            onClick={(e) => handleSmoothAnchor(e, "#/", 950)}
+            onClick={(e) => handleSmoothAnchor(e, "#/", 750)}
           >
             Kembali ke atas ↑
           </a>
