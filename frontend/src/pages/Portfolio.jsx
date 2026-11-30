@@ -213,7 +213,6 @@ const smoothScrollToY = (targetY, duration = 850) => {
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
   const projectScrollRef = useRef(null);
-  const bgRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -225,10 +224,8 @@ export default function Portfolio({ currentRoute }) {
     () => localStorage.getItem("theme") || "dark",
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
-  const [bgReady, setBgReady] = useState(false);
   const [heroTextReady, setHeroTextReady] = useState(false);
-  const [mountLanyard, setMountLanyard] = useState(false);
-  const [showLanyard, setShowLanyard] = useState(false);
+  const [readyForLanyard, setReadyForLanyard] = useState(false);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
@@ -243,80 +240,23 @@ export default function Portfolio({ currentRoute }) {
     }
   }, []);
 
-  // Urutan masuk bertahap & halus tanpa kedipan saat refresh:
-  // 1. (0ms)   Gradien latar + DarkVeil menyatu halus
-  // 2. (400ms) Teks Hero muncul perlahan
-  // 3. (850ms) LanyardCanvas di-mount & turun halus setelah teks tampil
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 860);
     window.addEventListener("resize", onResize, { passive: true });
 
-    let cancelled = false;
-    let started = false;
-    let observer = null;
-    const timers = [];
-
-    const startSequence = () => {
-      if (started || cancelled) return;
-      started = true;
-      observer?.disconnect();
-
-      setBgReady(true);
-
-      // Mulai muat chunk LanyardCanvas lebih awal agar siap saat gilirannya tampil
-      import("../components/LanyardCanvas");
-
-      timers.push(setTimeout(() => setHeroTextReady(true), 400));
-      timers.push(setTimeout(() => setMountLanyard(true), 750));
-      timers.push(setTimeout(() => setShowLanyard(true), 920));
-    };
-
-    const waitForFirstFrames = () => {
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          timers.push(setTimeout(startSequence, 120));
-        }),
-      );
-    };
-
-    const container = bgRef.current;
-    if (container?.querySelector("canvas")) {
-      waitForFirstFrames();
-    } else if (container) {
-      observer = new MutationObserver(() => {
-        if (container.querySelector("canvas")) {
-          observer.disconnect();
-          waitForFirstFrames();
-        }
-      });
-      observer.observe(container, { childList: true, subtree: true });
-    }
-
-    // Fallback maksimal 900ms agar halaman tidak pernah tertahan
-    timers.push(setTimeout(startSequence, 900));
+    // Urutan masuk bertahap:
+    // 1. (0ms)   Background DarkVeil sudah melekat sejak awal
+    // 2. (450ms) Teks Hero muncul setelah background tergambar
+    // 3. (950ms) LanyardCanvas turun paling akhir setelah teks tampil
+    const textTimer = setTimeout(() => setHeroTextReady(true), 450);
+    const lanyardTimer = setTimeout(() => setReadyForLanyard(true), 950);
 
     return () => {
-      cancelled = true;
-      observer?.disconnect();
-      timers.forEach(clearTimeout);
       window.removeEventListener("resize", onResize);
+      clearTimeout(textTimer);
+      clearTimeout(lanyardTimer);
     };
   }, []);
-
-  // Pastikan Three.js di LanyardCanvas menghitung ulang ukuran kanvas penuh saat muncul
-  useEffect(() => {
-    if (!showLanyard) return;
-    const raf = requestAnimationFrame(() => {
-      window.dispatchEvent(new Event("resize"));
-    });
-    const extraTimer = setTimeout(() => {
-      window.dispatchEvent(new Event("resize"));
-    }, 250);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(extraTimer);
-    };
-  }, [showLanyard]);
 
   useEffect(() => {
     Promise.allSettled([
@@ -382,6 +322,7 @@ export default function Portfolio({ currentRoute }) {
       const vh = window.innerHeight || document.documentElement.clientHeight;
       aosElements.forEach((el) => {
         const rect = el.getBoundingClientRect();
+        // Terlihat di dalam viewport (baik scroll dari atas maupun dari bawah)
         const isVisible = rect.top < vh * 0.94 && rect.bottom > vh * 0.04;
         if (isVisible) {
           el.classList.add("aos-animate");
@@ -582,7 +523,7 @@ export default function Portfolio({ currentRoute }) {
 
   return (
     <>
-      {!isMobile && showLanyard && (
+      {!isMobile && readyForLanyard && (
         <Suspense fallback={null}>
           <SmokeCursor />
         </Suspense>
@@ -615,66 +556,38 @@ export default function Portfolio({ currentRoute }) {
         ))}
       </aside>
 
-      {/* TAHAP 1: BACKGROUND (gradien halus + DarkVeil fade-in tanpa kedipan) */}
+      {/* TAHAP 1 (0ms): BACKGROUND DARKVEIL SUDAH MELEKAT SEJAK AWAL */}
       <div className="unified-darkveil-stage">
-        <div
-          className="unified-darkveil-sticky"
-          aria-hidden="true"
-          style={{
-            background: isDark
-              ? "radial-gradient(ellipse at 50% 18%, #1e1b4b 0%, #090d16 72%)"
-              : "radial-gradient(ellipse at 50% 18%, #e0e7ff 0%, #f8fafc 72%)",
-            transition: "background 0.6s ease",
-          }}
-        >
-          <div
-            ref={bgRef}
-            style={{
-              position: "absolute",
-              inset: 0,
-              opacity: bgReady ? 1 : 0,
-              transition: "opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1)",
-            }}
-          >
-            <DarkVeil
-              color="#4f46e5"
-              speed={isMobile ? 0.35 : 0.5}
-              scale={1.05}
-              flow={1}
-              sheen={isMobile ? 0.25 : 0.35}
-              glow={isMobile ? 0.3 : 0.42}
-              grain={isMobile ? 0 : 0.025}
-              quality={isMobile ? 0.32 : 0.55}
-              mouseInteraction={!isMobile}
-              mouseStrength={1}
-              intro={false}
-              fade={0}
-              opacity={isDark ? 0.95 : 0.45}
-              lightMode={!isDark}
-            />
-          </div>
+        <div className="unified-darkveil-sticky" aria-hidden="true">
+          <DarkVeil
+            color="#4f46e5"
+            speed={isMobile ? 0.35 : 0.5}
+            scale={1.05}
+            flow={1}
+            sheen={isMobile ? 0.25 : 0.35}
+            glow={isMobile ? 0.3 : 0.42}
+            grain={isMobile ? 0 : 0.025}
+            quality={isMobile ? 0.32 : 0.55}
+            mouseInteraction={!isMobile}
+            mouseStrength={1}
+            intro={false}
+            fade={0}
+            opacity={isDark ? 0.95 : 0.45}
+            lightMode={!isDark}
+          />
         </div>
 
         {/* CHAPTER 00: HERO (TAHAP 2: TEKS MUNCUL -> TAHAP 3: LANYARD TURUN) */}
         <section id="hero" ref={heroRef}>
           <div
             style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              opacity: showLanyard ? 1 : 0,
-              transform: showLanyard
-                ? "translate3d(0, 0, 0)"
-                : "translate3d(0, -16px, 0)",
-              transition:
-                "opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), transform 0.95s cubic-bezier(0.22, 1, 0.36, 1)",
-              pointerEvents: showLanyard ? "auto" : "none",
-              zIndex: 2,
-              willChange: "opacity, transform",
+              opacity: readyForLanyard ? 1 : 0,
+              transform: readyForLanyard ? "translateY(0)" : "translateY(-20px)",
+              transition: "opacity 0.65s ease, transform 0.65s ease",
+              pointerEvents: readyForLanyard ? "auto" : "none",
             }}
           >
-            {mountLanyard && (
+            {readyForLanyard && (
               <Suspense fallback={null}>
                 <LanyardCanvas heroRef={heroRef} />
               </Suspense>
@@ -685,13 +598,9 @@ export default function Portfolio({ currentRoute }) {
             className="hc"
             style={{
               opacity: heroTextReady ? 1 : 0,
-              transform: heroTextReady
-                ? "translate3d(0, 0, 0)"
-                : "translate3d(0, 14px, 0)",
-              transition:
-                "opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1)",
-              pointerEvents: heroTextReady ? "auto" : "none",
-              willChange: "opacity, transform",
+              transform: heroTextReady ? "translateY(0)" : "translateY(14px)",
+              transition: "opacity 0.55s ease, transform 0.55s ease",
+              visibility: heroTextReady ? "visible" : "hidden",
             }}
           >
             <div>
