@@ -167,8 +167,8 @@ const makeProjectFallback = (title, stack) =>
       <rect width="900" height="1200" fill="url(#bg)"/>
       <circle cx="450" cy="480" r="140" fill="rgba(59,130,246,0.14)" stroke="#3b82f6" stroke-width="3"/>
       <text x="450" y="495" text-anchor="middle" fill="#60a5fa" font-family="monospace" font-size="34" font-weight="700">&lt;/&gt;</text>
-      <text x="450" y="700" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="34" font-weight="600">${title.slice(0, 32)}</text>
-      <text x="450" y="755" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="22">${stack}</text>
+      <text x="450" y="700" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="34" font-weight="600">${String(title || "Proyek").slice(0, 32)}</text>
+      <text x="450" y="755" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="22">${String(stack || "Web").slice(0, 32)}</text>
     </svg>`,
   )}`;
 
@@ -217,6 +217,7 @@ export default function Portfolio({ currentRoute }) {
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
   const [activeSection, setActiveSection] = useState("#hero");
   const [scrollProgress, setScrollProgress] = useState(0);
   const [copied, setTersalin] = useState(false);
@@ -225,7 +226,6 @@ export default function Portfolio({ currentRoute }) {
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
 
-  // SEO Metadata & JSON-LD Schema
   useEffect(() => {
     document.title =
       "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
@@ -291,7 +291,6 @@ export default function Portfolio({ currentRoute }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Ambil data database secara paralel
   useEffect(() => {
     Promise.allSettled([
       api.get("/skills"),
@@ -307,6 +306,7 @@ export default function Portfolio({ currentRoute }) {
       if (projectsRes.status === "fulfilled") {
         setProjects(projectsRes.value.data?.data || projectsRes.value.data || []);
       }
+      setProjectsLoading(false);
     });
   }, []);
 
@@ -334,7 +334,6 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [apiSkills]);
 
-  /* AOS 2 Arah: IntersectionObserver tanpa layout reflow saat scroll */
   useEffect(() => {
     const aosElements = Array.from(document.querySelectorAll("[data-aos]"));
     if (!aosElements.length) return;
@@ -365,7 +364,7 @@ export default function Portfolio({ currentRoute }) {
     return () => observer.disconnect();
   }, [programmingSkills, officeSkills, certificates, projects]);
 
-  /* Vertical-to-Horizontal Scroll Pinning untuk Section Projects (60fps GPU translate3d) */
+  /* Scroll-driven Horizontal Track untuk Proyek Pilihan */
   useEffect(() => {
     const sectionEl = projectsSectionRef.current;
     const viewportEl = projectsViewportRef.current;
@@ -376,19 +375,6 @@ export default function Portfolio({ currentRoute }) {
 
     let maxTranslate = 0;
     let ticking = false;
-
-    const measureHorizontalBounds = () => {
-      const trackWidth = trackEl.scrollWidth;
-      const viewWidth = viewportEl.clientWidth;
-      maxTranslate = Math.max(0, trackWidth - viewWidth);
-
-      if (maxTranslate > 0) {
-        sectionEl.style.height = `${window.innerHeight + maxTranslate}px`;
-      } else {
-        sectionEl.style.height = "auto";
-      }
-      updateHorizontalPosition();
-    };
 
     const updateHorizontalPosition = () => {
       ticking = false;
@@ -408,8 +394,22 @@ export default function Portfolio({ currentRoute }) {
 
       trackEl.style.transform = `translate3d(${offsetX.toFixed(2)}px, 0px, 0px)`;
       if (barEl) {
-        barEl.style.transform = `scaleX(${Math.max(0.08, progress).toFixed(3)})`;
+        barEl.style.transform = `scaleX(${Math.max(0.06, progress).toFixed(3)})`;
       }
+    };
+
+    const measureHorizontalBounds = () => {
+      const trackWidth = trackEl.scrollWidth;
+      const viewWidth = viewportEl.clientWidth;
+      maxTranslate = Math.max(0, trackWidth - viewWidth);
+
+      if (maxTranslate > 0) {
+        const vh = Math.max(window.innerHeight, 620);
+        sectionEl.style.height = `${vh + maxTranslate}px`;
+      } else {
+        sectionEl.style.height = "auto";
+      }
+      updateHorizontalPosition();
     };
 
     const onScroll = () => {
@@ -423,20 +423,20 @@ export default function Portfolio({ currentRoute }) {
     ro.observe(viewportEl);
     ro.observe(trackEl);
 
-    measureHorizontalBounds();
+    const rafId = requestAnimationFrame(measureHorizontalBounds);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", measureHorizontalBounds, {
       passive: true,
     });
 
     return () => {
+      cancelAnimationFrame(rafId);
       ro.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", measureHorizontalBounds);
     };
   }, [projects, isMobile]);
 
-  /* Scroll progress & active chapter tracking */
   useEffect(() => {
     const sectionIds = STORY_CHAPTERS.map((c) => c.href);
     let sectionOffsets = [];
@@ -516,7 +516,7 @@ export default function Portfolio({ currentRoute }) {
 
   const folderCertItems = useMemo(
     () =>
-      certificates.slice(0, 6).map((cert) => {
+      certificates.map((cert) => {
         const rawImg = cert.image_url || cert.image || cert.file_url;
         return {
           id: cert.id,
@@ -530,17 +530,21 @@ export default function Portfolio({ currentRoute }) {
 
   const horizontalProjectItems = useMemo(
     () =>
-      projects.slice(0, 6).map((p, idx) => {
-        const stackLabel =
-          (p.tags || []).slice(0, 3).join(" / ") || "Proyek Web";
+      projects.map((p, idx) => {
+        const tags = Array.isArray(p.tags)
+          ? p.tags
+          : typeof p.tags === "string"
+            ? p.tags.split(",").map((t) => t.trim()).filter(Boolean)
+            : [];
+        const stackLabel = tags.slice(0, 3).join(" / ") || "Proyek Web";
         const rawImg = p.image_url || p.image || p.thumbnail;
         return {
           id: p.id,
           indexLabel: String(idx + 1).padStart(2, "0"),
           image:
             resolveAssetUrl(rawImg) ||
-            makeProjectFallback(p.title, stackLabel),
-          title: p.title,
+            makeProjectFallback(p.title || "Proyek", stackLabel),
+          title: p.title || "Proyek Tanpa Judul",
           stack: stackLabel,
           summary: p.summary || p.description || "",
           link: `#/projects/${p.id}`,
@@ -592,7 +596,6 @@ export default function Portfolio({ currentRoute }) {
         onThemeChange={setThemeMode}
       />
 
-      {/* Indikator Bab Storytelling di Sisi Kanan Layar */}
       <aside className="story-rail mono" aria-label="Navigasi bab portofolio">
         {STORY_CHAPTERS.map((ch) => (
           <a
@@ -608,7 +611,6 @@ export default function Portfolio({ currentRoute }) {
         ))}
       </aside>
 
-      {/* 1 BACKGROUND DARKVEIL UNTUK HERO DAN SELURUH ALUR STORYTELLING */}
       <div className="unified-darkveil-stage">
         <div
           className="unified-darkveil-sticky"
@@ -637,7 +639,7 @@ export default function Portfolio({ currentRoute }) {
           />
         </div>
 
-        {/* CHAPTER 00: HERO (PROLOGUE) — Lanyard langsung dirender agar profile.png instan di mobile */}
+        {/* CHAPTER 00: HERO */}
         <section id="hero" ref={heroRef} aria-label="Beranda">
           <LanyardCanvas heroRef={heroRef} />
 
@@ -712,7 +714,6 @@ export default function Portfolio({ currentRoute }) {
           </div>
         </section>
 
-        {/* BAGIAN PORTOFOLIO */}
         <main className="story-flow">
           {/* CHAPTER 01: ABOUT */}
           <section className="s alt story-chapter" id="about">
@@ -1111,7 +1112,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS (SCROLL KE BAWAH -> OTOMATIS GESER HORIZONTAL 60FPS) */}
+          {/* CHAPTER 04: PROJECTS */}
           <section
             className="story-chapter"
             id="projects"
@@ -1122,12 +1123,11 @@ export default function Portfolio({ currentRoute }) {
               style={{
                 position: "sticky",
                 top: 0,
-                minHeight: "100vh",
+                minHeight: isMobile ? "auto" : "100vh",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "center",
-                padding: isMobile ? "76px 0 36px" : "84px 0 44px",
-                overflow: "hidden",
+                padding: isMobile ? "64px 0 36px" : "84px 0 44px",
               }}
             >
               <div className="w">
@@ -1138,7 +1138,7 @@ export default function Portfolio({ currentRoute }) {
                     </span>
                     <h2>Proyek Pilihan</h2>
                     <span className="mono mu">
-                      Terus scroll ke bawah untuk menggeser · Ketuk kartu untuk
+                      Scroll ke bawah untuk menggeser proyek · Ketuk kartu untuk
                       detail
                     </span>
                   </div>
@@ -1158,7 +1158,9 @@ export default function Portfolio({ currentRoute }) {
                   </a>
                 </div>
 
-                {horizontalProjectItems.length === 0 ? (
+                {projectsLoading ? (
+                  <p className="mu mono">Memuat daftar proyek...</p>
+                ) : horizontalProjectItems.length === 0 ? (
                   <p className="mu">Belum ada project yang ditambahkan.</p>
                 ) : (
                   <>
@@ -1188,8 +1190,8 @@ export default function Portfolio({ currentRoute }) {
                             style={{
                               width: isMobile
                                 ? "min(82vw, 320px)"
-                                : "clamp(360px, 34vw, 450px)",
-                              height: isMobile ? 385 : 440,
+                                : "clamp(350px, 33vw, 440px)",
+                              height: isMobile ? 375 : 430,
                               borderRadius: 20,
                               overflow: "hidden",
                               position: "relative",
@@ -1212,6 +1214,12 @@ export default function Portfolio({ currentRoute }) {
                               alt={item.title}
                               loading="eager"
                               decoding="async"
+                              onError={(e) => {
+                                e.currentTarget.src = makeProjectFallback(
+                                  item.title,
+                                  item.stack,
+                                );
+                              }}
                               style={{
                                 position: "absolute",
                                 inset: 0,
@@ -1225,7 +1233,7 @@ export default function Portfolio({ currentRoute }) {
                                 position: "absolute",
                                 inset: 0,
                                 background:
-                                  "linear-gradient(180deg, rgba(7,10,20,0.06) 22%, rgba(7,10,20,0.92) 100%)",
+                                  "linear-gradient(180deg, rgba(7,10,20,0.08) 20%, rgba(7,10,20,0.92) 100%)",
                               }}
                             />
                             <div
@@ -1296,7 +1304,6 @@ export default function Portfolio({ currentRoute }) {
                       </div>
                     </div>
 
-                    {/* Indikator Progres Geser Horizontal */}
                     <div
                       aria-hidden="true"
                       style={{
@@ -1317,7 +1324,7 @@ export default function Portfolio({ currentRoute }) {
                           height: "100%",
                           background: "#3b82f6",
                           transformOrigin: "left center",
-                          transform: "scaleX(0.08)",
+                          transform: "scaleX(0.06)",
                           willChange: "transform",
                         }}
                       />
@@ -1389,7 +1396,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 06: CONTACT (EPILOGUE) */}
+          {/* CHAPTER 06: CONTACT */}
           <section
             className="s story-chapter"
             id="contact"
