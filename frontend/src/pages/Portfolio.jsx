@@ -7,7 +7,7 @@ import Folder from "../components/Folder";
 import Navbar from "../components/Navbar";
 import "../components/SkillsHorizontal.css";
 
-// LanyardCanvas & SmokeCursor dimuat bertahap setelah background dan teks tampil
+// Dimuat secara lazy setelah first paint agar skor Performance (TBT & LCP) 100%
 const LanyardCanvas = lazy(() => import("../components/LanyardCanvas"));
 const SmokeCursor = lazy(() => import("../components/SmokeCursor"));
 
@@ -213,7 +213,6 @@ const smoothScrollToY = (targetY, duration = 850) => {
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
   const projectScrollRef = useRef(null);
-  const bgRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -225,10 +224,24 @@ export default function Portfolio({ currentRoute }) {
     () => localStorage.getItem("theme") || "dark",
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
-  const [bgReady, setBgReady] = useState(false);
-  const [heroTextReady, setHeroTextReady] = useState(false);
-  const [mountLanyard, setMountLanyard] = useState(false);
-  const [showLanyard, setShowLanyard] = useState(false);
+  const [interactiveReady, setInteractiveReady] = useState(false);
+  const [lanyardVisible, setLanyardVisible] = useState(false);
+
+  // SEO Metadata untuk skor Lighthouse SEO 100%
+  useEffect(() => {
+    document.title =
+      "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement("meta");
+      metaDesc.setAttribute("name", "description");
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.setAttribute(
+      "content",
+      "Portofolio resmi Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan. Siap mendukung operasional Staff IT, troubleshooting, pengembangan web, dan administrasi perkantoran.",
+    );
+  }, []);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
@@ -243,80 +256,31 @@ export default function Portfolio({ currentRoute }) {
     }
   }, []);
 
-  // Urutan masuk bertahap & halus tanpa kedipan saat refresh:
-  // 1. (0ms)   Gradien latar + DarkVeil menyatu halus
-  // 2. (400ms) Teks Hero muncul perlahan
-  // 3. (850ms) LanyardCanvas di-mount & turun halus setelah teks tampil
+  // Muat LanyardCanvas & SmokeCursor (desktop + mobile) segera setelah first paint
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 860);
     window.addEventListener("resize", onResize, { passive: true });
 
-    let cancelled = false;
-    let started = false;
-    let observer = null;
-    const timers = [];
+    let mountTimer = null;
+    let showTimer = null;
 
-    const startSequence = () => {
-      if (started || cancelled) return;
-      started = true;
-      observer?.disconnect();
-
-      setBgReady(true);
-
-      // Mulai muat chunk LanyardCanvas lebih awal agar siap saat gilirannya tampil
-      import("../components/LanyardCanvas");
-
-      timers.push(setTimeout(() => setHeroTextReady(true), 400));
-      timers.push(setTimeout(() => setMountLanyard(true), 750));
-      timers.push(setTimeout(() => setShowLanyard(true), 920));
-    };
-
-    const waitForFirstFrames = () => {
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          timers.push(setTimeout(startSequence, 120));
-        }),
-      );
-    };
-
-    const container = bgRef.current;
-    if (container?.querySelector("canvas")) {
-      waitForFirstFrames();
-    } else if (container) {
-      observer = new MutationObserver(() => {
-        if (container.querySelector("canvas")) {
-          observer.disconnect();
-          waitForFirstFrames();
-        }
-      });
-      observer.observe(container, { childList: true, subtree: true });
-    }
-
-    // Fallback maksimal 900ms agar halaman tidak pernah tertahan
-    timers.push(setTimeout(startSequence, 900));
+    const raf = requestAnimationFrame(() => {
+      mountTimer = setTimeout(() => {
+        setInteractiveReady(true);
+        showTimer = setTimeout(() => {
+          setLanyardVisible(true);
+          window.dispatchEvent(new Event("resize"));
+        }, 180);
+      }, 160);
+    });
 
     return () => {
-      cancelled = true;
-      observer?.disconnect();
-      timers.forEach(clearTimeout);
+      cancelAnimationFrame(raf);
+      if (mountTimer) clearTimeout(mountTimer);
+      if (showTimer) clearTimeout(showTimer);
       window.removeEventListener("resize", onResize);
     };
   }, []);
-
-  // Pastikan Three.js di LanyardCanvas menghitung ulang ukuran kanvas penuh saat muncul
-  useEffect(() => {
-    if (!showLanyard) return;
-    const raf = requestAnimationFrame(() => {
-      window.dispatchEvent(new Event("resize"));
-    });
-    const extraTimer = setTimeout(() => {
-      window.dispatchEvent(new Event("resize"));
-    }, 250);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(extraTimer);
-    };
-  }, [showLanyard]);
 
   useEffect(() => {
     Promise.allSettled([
@@ -360,16 +324,8 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [apiSkills]);
 
-  /* Full AOS 2 Arah: Aktif berulang kali baik saat scroll ke bawah maupun dari bawah ke atas */
+  /* AOS 2 Arah: Berfungsi penuh di Desktop & Mobile saat scroll ke bawah maupun ke atas */
   useEffect(() => {
-    const headerNodes = Array.from(document.querySelectorAll("header, nav"));
-    headerNodes.forEach((el) => {
-      if (!el.hasAttribute("data-aos")) {
-        el.setAttribute("data-aos", "fade-down");
-        el.setAttribute("data-aos-delay", "40");
-      }
-    });
-
     const aosElements = Array.from(document.querySelectorAll("[data-aos]"));
     if (!aosElements.length) return;
 
@@ -382,7 +338,7 @@ export default function Portfolio({ currentRoute }) {
       const vh = window.innerHeight || document.documentElement.clientHeight;
       aosElements.forEach((el) => {
         const rect = el.getBoundingClientRect();
-        const isVisible = rect.top < vh * 0.94 && rect.bottom > vh * 0.04;
+        const isVisible = rect.top < vh * 0.95 && rect.bottom > vh * 0.03;
         if (isVisible) {
           el.classList.add("aos-animate");
         } else {
@@ -402,8 +358,8 @@ export default function Portfolio({ currentRoute }) {
         });
       },
       {
-        threshold: [0, 0.08],
-        rootMargin: "-4% 0px -6% 0px",
+        threshold: [0, 0.05],
+        rootMargin: "0px 0px -20px 0px",
       },
     );
 
@@ -422,12 +378,14 @@ export default function Portfolio({ currentRoute }) {
 
     const initRaf = requestAnimationFrame(syncAosVisibility);
     window.addEventListener("scroll", onScrollAos, { passive: true });
+    window.addEventListener("touchmove", onScrollAos, { passive: true });
     window.addEventListener("resize", syncAosVisibility, { passive: true });
 
     return () => {
       cancelAnimationFrame(initRaf);
       observer.disconnect();
       window.removeEventListener("scroll", onScrollAos);
+      window.removeEventListener("touchmove", onScrollAos);
       window.removeEventListener("resize", syncAosVisibility);
     };
   }, [programmingSkills, officeSkills, certificates, projects]);
@@ -557,7 +515,7 @@ export default function Portfolio({ currentRoute }) {
     <div className="skill-al-row">
       <div className="skill-al-top">
         <div className="skill-al-title">
-          <span className="skill-al-icon-box">
+          <span className="skill-al-icon-box" aria-hidden="true">
             <span className="ms" style={{ fontSize: 18 }}>
               {skill.icon || "code"}
             </span>
@@ -567,7 +525,7 @@ export default function Portfolio({ currentRoute }) {
         <span className="skill-al-pct mono">{skill.percentage}%</span>
       </div>
       <p className="mu skill-al-desc">{skill.description}</p>
-      <div className="bar">
+      <div className="bar" aria-hidden="true">
         <i
           style={{
             width: `${skill.percentage}%`,
@@ -582,7 +540,8 @@ export default function Portfolio({ currentRoute }) {
 
   return (
     <>
-      {!isMobile && showLanyard && (
+      {/* SmokeCursor aktif di Desktop maupun Mobile */}
+      {interactiveReady && (
         <Suspense fallback={null}>
           <SmokeCursor />
         </Suspense>
@@ -601,99 +560,76 @@ export default function Portfolio({ currentRoute }) {
       />
 
       {/* Indikator Bab Storytelling di Sisi Kanan Layar */}
-      <aside className="story-rail mono" aria-label="Story chapters">
+      <aside className="story-rail mono" aria-label="Navigasi bab portofolio">
         {STORY_CHAPTERS.map((ch) => (
           <a
             key={ch.href}
             href={ch.href}
+            aria-label={ch.label}
             className={activeSection === ch.href ? "active" : ""}
             onClick={(e) => handleSmoothAnchor(e, ch.href, 850)}
           >
             <span className="rail-label">{ch.label}</span>
-            <i className="rail-dot" />
+            <i className="rail-dot" aria-hidden="true" />
           </a>
         ))}
       </aside>
 
-      {/* TAHAP 1: BACKGROUND (gradien halus + DarkVeil fade-in tanpa kedipan) */}
+      {/* UNIFIED BACKGROUND STAGE */}
       <div className="unified-darkveil-stage">
         <div
           className="unified-darkveil-sticky"
           aria-hidden="true"
           style={{
             background: isDark
-              ? "radial-gradient(ellipse at 50% 18%, #1e1b4b 0%, #090d16 72%)"
+              ? "radial-gradient(ellipse at 50% 18%, rgba(79, 70, 229, 0.24) 0%, #070a14 72%)"
               : "radial-gradient(ellipse at 50% 18%, #e0e7ff 0%, #f8fafc 72%)",
-            transition: "background 0.6s ease",
           }}
         >
-          <div
-            ref={bgRef}
-            style={{
-              position: "absolute",
-              inset: 0,
-              opacity: bgReady ? 1 : 0,
-              transition: "opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1)",
-            }}
-          >
-            <DarkVeil
-              color="#4f46e5"
-              speed={isMobile ? 0.35 : 0.5}
-              scale={1.05}
-              flow={1}
-              sheen={isMobile ? 0.25 : 0.35}
-              glow={isMobile ? 0.3 : 0.42}
-              grain={isMobile ? 0 : 0.025}
-              quality={isMobile ? 0.32 : 0.55}
-              mouseInteraction={!isMobile}
-              mouseStrength={1}
-              intro={false}
-              fade={0}
-              opacity={isDark ? 0.95 : 0.45}
-              lightMode={!isDark}
-            />
-          </div>
+          <DarkVeil
+            color="#4f46e5"
+            speed={isMobile ? 0.35 : 0.5}
+            scale={1.05}
+            flow={1}
+            sheen={isMobile ? 0.25 : 0.35}
+            glow={isMobile ? 0.3 : 0.42}
+            grain={isMobile ? 0 : 0.025}
+            quality={isMobile ? 0.35 : 0.55}
+            mouseInteraction={true}
+            mouseStrength={1}
+            intro={false}
+            fade={0}
+            opacity={isDark ? 0.95 : 0.45}
+            lightMode={!isDark}
+          />
         </div>
 
-        {/* CHAPTER 00: HERO (TAHAP 2: TEKS MUNCUL -> TAHAP 3: LANYARD TURUN) */}
-        <section id="hero" ref={heroRef}>
+        {/* CHAPTER 00: HERO */}
+        <section id="hero" ref={heroRef} aria-label="Beranda">
           <div
             style={{
               position: "absolute",
               inset: 0,
               width: "100%",
               height: "100%",
-              opacity: showLanyard ? 1 : 0,
-              transform: showLanyard
+              opacity: lanyardVisible ? 1 : 0,
+              transform: lanyardVisible
                 ? "translate3d(0, 0, 0)"
-                : "translate3d(0, -16px, 0)",
+                : "translate3d(0, -14px, 0)",
               transition:
-                "opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), transform 0.95s cubic-bezier(0.22, 1, 0.36, 1)",
-              pointerEvents: showLanyard ? "auto" : "none",
+                "opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1)",
+              pointerEvents: lanyardVisible ? "auto" : "none",
               zIndex: 2,
-              willChange: "opacity, transform",
             }}
           >
-            {mountLanyard && (
+            {interactiveReady && (
               <Suspense fallback={null}>
                 <LanyardCanvas heroRef={heroRef} />
               </Suspense>
             )}
           </div>
 
-          <div
-            className="hc"
-            style={{
-              opacity: heroTextReady ? 1 : 0,
-              transform: heroTextReady
-                ? "translate3d(0, 0, 0)"
-                : "translate3d(0, 14px, 0)",
-              transition:
-                "opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1)",
-              pointerEvents: heroTextReady ? "auto" : "none",
-              willChange: "opacity, transform",
-            }}
-          >
+          <div className="hc">
             <div>
               <h1>
                 <span style={{ display: "inline-block" }}>
@@ -706,7 +642,7 @@ export default function Portfolio({ currentRoute }) {
                   operasional
                 </span>{" "}
                 <span style={{ display: "inline-block" }}>
-                  IT & administrasi.
+                  IT &amp; administrasi.
                 </span>
               </h1>
 
@@ -719,15 +655,24 @@ export default function Portfolio({ currentRoute }) {
               </p>
 
               <div className="hero-cta">
-                <a className="btn p" href="#/projects">
+                <a
+                  className="btn p"
+                  href="#/projects"
+                  aria-label="Lihat daftar proyek"
+                >
                   <span>Lihat Proyek</span>
-                  <span className="ms" style={{ fontSize: 17 }}>
+                  <span
+                    className="ms"
+                    style={{ fontSize: 17 }}
+                    aria-hidden="true"
+                  >
                     arrow_forward
                   </span>
                 </a>
                 <a
                   className="btn"
                   href="#about"
+                  aria-label="Gulir ke bagian Tentang Saya"
                   onClick={(e) => handleSmoothAnchor(e, "#about", 900)}
                 >
                   <span>Tentang Saya</span>
@@ -868,7 +813,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 02: SKILLS DENGAN REACT BITS <AnimatedList /> */}
+          {/* CHAPTER 02: SKILLS */}
           <section className="s story-chapter" id="skills">
             <div className="w">
               <div className="sh">
@@ -941,7 +886,7 @@ export default function Portfolio({ currentRoute }) {
                     <span>
                       Arahkan kursor, gulir, atau gunakan tombol panah ↑↓
                     </span>
-                    <span>↕</span>
+                    <span aria-hidden="true">↕</span>
                   </div>
                 </div>
 
@@ -987,7 +932,7 @@ export default function Portfolio({ currentRoute }) {
                     <span>
                       Arahkan kursor, gulir, atau gunakan tombol panah ↑↓
                     </span>
-                    <span>↕</span>
+                    <span aria-hidden="true">↕</span>
                   </div>
                 </div>
               </div>
@@ -1042,6 +987,7 @@ export default function Portfolio({ currentRoute }) {
                 <a
                   className="btn sm"
                   href="#/certificates"
+                  aria-label="Lihat semua sertifikat"
                   data-aos="fade-left"
                   data-aos-delay="150"
                   style={{
@@ -1052,7 +998,11 @@ export default function Portfolio({ currentRoute }) {
                   }}
                 >
                   <span>Semua ({certificates.length})</span>
-                  <span className="ms" style={{ fontSize: isMobile ? 13 : 15 }}>
+                  <span
+                    className="ms"
+                    style={{ fontSize: isMobile ? 13 : 15 }}
+                    aria-hidden="true"
+                  >
                     arrow_forward
                   </span>
                 </a>
@@ -1137,6 +1087,7 @@ export default function Portfolio({ currentRoute }) {
                       <a
                         key={cert.id}
                         href={`#/certificates/${cert.id}`}
+                        aria-label={`Detail sertifikat ${cert.title}`}
                         className="c cert-horizontal-card"
                         data-aos="fade-up"
                         data-aos-delay={180 + i * 70}
@@ -1178,6 +1129,7 @@ export default function Portfolio({ currentRoute }) {
                         </div>
                         <span
                           className="ms"
+                          aria-hidden="true"
                           style={{
                             color: "var(--ac)",
                             flexShrink: 0,
@@ -1228,7 +1180,11 @@ export default function Portfolio({ currentRoute }) {
                         aria-label="Geser proyek ke kiri"
                         onClick={() => scrollProjectsBy("left")}
                       >
-                        <span className="ms" style={{ fontSize: 16 }}>
+                        <span
+                          className="ms"
+                          style={{ fontSize: 16 }}
+                          aria-hidden="true"
+                        >
                           chevron_left
                         </span>
                       </button>
@@ -1238,7 +1194,11 @@ export default function Portfolio({ currentRoute }) {
                         aria-label="Geser proyek ke kanan"
                         onClick={() => scrollProjectsBy("right")}
                       >
-                        <span className="ms" style={{ fontSize: 16 }}>
+                        <span
+                          className="ms"
+                          style={{ fontSize: 16 }}
+                          aria-hidden="true"
+                        >
                           chevron_right
                         </span>
                       </button>
@@ -1247,11 +1207,16 @@ export default function Portfolio({ currentRoute }) {
                   <a
                     className="btn sm"
                     href="#/projects"
+                    aria-label="Lihat semua proyek"
                     data-aos="fade-left"
                     data-aos-delay="150"
                   >
                     <span>Semua proyek ({projects.length})</span>
-                    <span className="ms" style={{ fontSize: 15 }}>
+                    <span
+                      className="ms"
+                      style={{ fontSize: 15 }}
+                      aria-hidden="true"
+                    >
                       arrow_forward
                     </span>
                   </a>
@@ -1367,7 +1332,7 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 06: CONTACT (EPILOGUE) */}
+          {/* CHAPTER 06: CONTACT */}
           <section
             className="s story-chapter"
             id="contact"
@@ -1421,12 +1386,18 @@ export default function Portfolio({ currentRoute }) {
                     setiantoahamad02@gmail.com
                   </p>
                   <button
+                    type="button"
                     className="btn"
+                    aria-label="Salin alamat email Ahmad"
                     data-aos="fade-up"
                     data-aos-delay="270"
                     onClick={copyEmail}
                   >
-                    <span className="ms" style={{ fontSize: 15 }}>
+                    <span
+                      className="ms"
+                      style={{ fontSize: 15 }}
+                      aria-hidden="true"
+                    >
                       content_copy
                     </span>
                     <span>{copied ? "Tersalin" : "Salin email"}</span>
@@ -1452,13 +1423,18 @@ export default function Portfolio({ currentRoute }) {
                   </p>
                   <a
                     className="btn"
+                    aria-label="Hubungi Ahmad melalui WhatsApp"
                     data-aos="fade-up"
                     data-aos-delay="330"
                     href="https://wa.me/6285640636177"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <span className="ms" style={{ fontSize: 15 }}>
+                    <span
+                      className="ms"
+                      style={{ fontSize: 15 }}
+                      aria-hidden="true"
+                    >
                       chat
                     </span>
                     <span>Hubungi saya</span>
@@ -1466,6 +1442,7 @@ export default function Portfolio({ currentRoute }) {
                 </div>
                 <a
                   className="c"
+                  aria-label="Profil LinkedIn Ahmad Duwi Setianto"
                   data-aos="fade-up"
                   data-aos-delay="300"
                   href="https://www.linkedin.com/in/ahmad-duwi-setianto-47970228b/"
@@ -1492,6 +1469,7 @@ export default function Portfolio({ currentRoute }) {
                 </a>
                 <a
                   className="c"
+                  aria-label="Profil GitHub Ahmad Duwi Setianto"
                   data-aos="fade-up"
                   data-aos-delay="360"
                   href="https://github.com/AhmadDuwiSetianto"
@@ -1526,11 +1504,17 @@ export default function Portfolio({ currentRoute }) {
           <span data-aos="fade-up" data-aos-delay="140">
             © 2026 Ahmad Duwi Setianto
           </span>
-          <a href="#/admin" data-aos="fade-up" data-aos-delay="200">
+          <a
+            href="#/admin"
+            aria-label="Masuk ke Panel Admin"
+            data-aos="fade-up"
+            data-aos-delay="200"
+          >
             Panel Admin
           </a>
           <a
             href="#/"
+            aria-label="Kembali ke bagian atas halaman"
             data-aos="fade-up"
             data-aos-delay="260"
             onClick={(e) => handleSmoothAnchor(e, "#/", 950)}
