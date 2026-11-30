@@ -27,25 +27,57 @@ const resolveAssetUrl = (rawUrl) => {
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     return trimmed;
   }
-  return `${API_ORIGIN}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+  const normalizedPath = trimmed.startsWith("public/")
+    ? `/storage/${trimmed.replace(/^public\//, "")}`
+    : trimmed.startsWith("storage/")
+      ? `/${trimmed}`
+      : trimmed.startsWith("/")
+        ? trimmed
+        : `/storage/${trimmed}`;
+  return `${API_ORIGIN}${normalizedPath}`;
 };
 
-const extractProjectImage = (p) => {
-  if (!p || typeof p !== "object") return "";
-  const candidates = [
-    p.image_url,
-    p.image,
-    p.thumbnail,
-    p.cover_url,
-    p.cover,
-    p.banner,
-    p.screenshot,
-    p.photo,
+const extractMediaUrl = (record, extraKeys = []) => {
+  if (!record || typeof record !== "object") return "";
+  const keys = [
+    ...extraKeys,
+    "image_url",
+    "image",
+    "image_path",
+    "thumbnail",
+    "thumbnail_url",
+    "cover_url",
+    "cover",
+    "banner_url",
+    "banner",
+    "screenshot_url",
+    "screenshot",
+    "photo_url",
+    "photo",
+    "file_url",
+    "file_path",
+    "url",
   ];
-  for (const raw of candidates) {
-    const resolved = resolveAssetUrl(raw);
-    if (resolved) return resolved;
+
+  for (const key of keys) {
+    const val = record[key];
+    if (typeof val === "string" && val.trim()) {
+      const resolved = resolveAssetUrl(val);
+      if (resolved) return resolved;
+    } else if (val && typeof val === "object") {
+      const nested = extractMediaUrl(val);
+      if (nested) return nested;
+    }
   }
+
+  if (Array.isArray(record.images) && record.images.length > 0) {
+    return extractMediaUrl(
+      typeof record.images[0] === "string"
+        ? { url: record.images[0] }
+        : record.images[0],
+    );
+  }
+
   return "";
 };
 
@@ -211,6 +243,16 @@ const smoothScrollToY = (targetY, duration = 750) => {
   requestAnimationFrame(step);
 };
 
+const upsertMeta = (attrName, attrValue, content) => {
+  let el = document.querySelector(`meta[${attrName}="${attrValue}"]`);
+  if (!el) {
+    el = document.createElement("meta");
+    el.setAttribute(attrName, attrValue);
+    document.head.appendChild(el);
+  }
+  el.setAttribute("content", content);
+};
+
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
   const projectsSectionRef = useRef(null);
@@ -232,19 +274,26 @@ export default function Portfolio({ currentRoute }) {
   const [descViewportWidth, setDescViewportWidth] = useState(0);
 
   useEffect(() => {
-    document.title =
-      "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
+    const title = "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
+    const description =
+      "Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan. Siap mendukung operasional Staff IT, troubleshooting, pengembangan web, dan administrasi perkantoran.";
+    const canonicalUrl = "https://ahmad-duwi-setianto.vercel.app/";
 
-    let metaDesc = document.querySelector('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement("meta");
-      metaDesc.setAttribute("name", "description");
-      document.head.appendChild(metaDesc);
+    document.title = title;
+    upsertMeta("name", "description", description);
+    upsertMeta("name", "robots", "index, follow");
+    upsertMeta("property", "og:title", title);
+    upsertMeta("property", "og:description", description);
+    upsertMeta("property", "og:type", "website");
+    upsertMeta("property", "og:url", canonicalUrl);
+
+    let canonicalLink = document.querySelector('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement("link");
+      canonicalLink.setAttribute("rel", "canonical");
+      document.head.appendChild(canonicalLink);
     }
-    metaDesc.setAttribute(
-      "content",
-      "Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan. Siap mendukung operasional Staff IT, troubleshooting, pengembangan web, dan administrasi perkantoran.",
-    );
+    canonicalLink.setAttribute("href", canonicalUrl);
 
     const scriptId = "seo-person-schema";
     let ldScript = document.getElementById(scriptId);
@@ -259,7 +308,7 @@ export default function Portfolio({ currentRoute }) {
       "@type": "Person",
       name: "Ahmad Duwi Setianto",
       jobTitle: "Staff IT & Administrasi",
-      url: "https://ahmad-duwi-setianto.vercel.app/",
+      url: canonicalUrl,
       alumniOf: {
         "@type": "CollegeOrUniversity",
         name: "ITSNU Pekalongan",
@@ -307,11 +356,13 @@ export default function Portfolio({ currentRoute }) {
   }, [projects.length, projectsLoading]);
 
   useEffect(() => {
+    let active = true;
     Promise.allSettled([
       api.get("/skills"),
       api.get("/certificates"),
       api.get("/projects"),
     ]).then(([skillsRes, certsRes, projectsRes]) => {
+      if (!active) return;
       if (skillsRes.status === "fulfilled") {
         setApiSkills(skillsRes.value.data?.data || skillsRes.value.data || []);
       }
@@ -323,6 +374,9 @@ export default function Portfolio({ currentRoute }) {
       }
       setProjectsLoading(false);
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const { programmingSkills, officeSkills } = useMemo(() => {
@@ -496,15 +550,12 @@ export default function Portfolio({ currentRoute }) {
 
   const folderCertItems = useMemo(
     () =>
-      certificates.map((cert) => {
-        const rawImg = cert.image_url || cert.image || cert.file_url;
-        return {
-          id: cert.id,
-          title: cert.title,
-          description: `${cert.issuer}${cert.issued_date ? ` · ${cert.issued_date}` : ""}`,
-          image: resolveAssetUrl(rawImg) || undefined,
-        };
-      }),
+      certificates.map((cert) => ({
+        id: cert.id,
+        title: cert.title,
+        description: `${cert.issuer}${cert.issued_date ? ` · ${cert.issued_date}` : ""}`,
+        image: extractMediaUrl(cert) || undefined,
+      })),
     [certificates],
   );
 
@@ -517,7 +568,7 @@ export default function Portfolio({ currentRoute }) {
             ? p.tags.split(",").map((t) => t.trim()).filter(Boolean)
             : [];
         const stackLabel = tags.slice(0, 3).join(" / ") || "Proyek Web";
-        const image = extractProjectImage(p);
+        const image = extractMediaUrl(p);
         return {
           id: p.id,
           image,
@@ -619,13 +670,13 @@ export default function Portfolio({ currentRoute }) {
         >
           <DarkVeil
             color="#4f46e5"
-            speed={isMobile ? 0.25 : 0.45}
+            speed={isMobile ? 0.2 : 0.4}
             scale={1.05}
             flow={1}
-            sheen={isMobile ? 0.2 : 0.35}
-            glow={isMobile ? 0.25 : 0.42}
+            sheen={isMobile ? 0.18 : 0.32}
+            glow={isMobile ? 0.22 : 0.38}
             grain={0}
-            quality={isMobile ? 0.24 : 0.48}
+            quality={isMobile ? 0.2 : 0.42}
             mouseInteraction={!isMobile}
             mouseStrength={1}
             intro={false}
