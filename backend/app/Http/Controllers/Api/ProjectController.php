@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Project;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class ProjectController extends Controller
+{
+    public function index(): JsonResponse
+    {
+        $projects = Project::orderBy('sort_order')->orderByDesc('id')->get();
+
+        return response()->json(['data' => $projects]);
+    }
+
+    public function show(Project $project): JsonResponse
+    {
+        return response()->json(['data' => $project]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'icon' => ['nullable', 'string', 'max:60'],
+            'summary' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'tags' => ['nullable', 'string'], // Dikirim sebagai teks dipisah koma dari form
+            'live_url' => ['nullable', 'url', 'max:255'],
+            'repo_url' => ['nullable', 'url', 'max:255'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ]);
+
+        if ($request->hasFile('image')) {
+            $validated['image_path'] = $request->file('image')->store('projects', 'public');
+        }
+
+        $validated['icon'] = $validated['icon'] ?: 'deployed_code';
+        $validated['tags'] = $this->parseTags($request->input('tags'));
+        $validated['sort_order'] ??= (Project::max('sort_order') ?? 0) + 1;
+        unset($validated['image']);
+
+        $project = Project::create($validated);
+
+        return response()->json([
+            'message' => 'Project berhasil ditambahkan.',
+            'data' => $project,
+        ], 201);
+    }
+
+    public function update(Request $request, Project $project): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:180'],
+            'icon' => ['nullable', 'string', 'max:60'],
+            'summary' => ['sometimes', 'required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'tags' => ['nullable', 'string'],
+            'live_url' => ['nullable', 'url', 'max:255'],
+            'repo_url' => ['nullable', 'url', 'max:255'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ]);
+
+        if ($request->hasFile('image')) {
+            if ($project->image_path) {
+                Storage::disk('public')->delete($project->image_path);
+            }
+            $validated['image_path'] = $request->file('image')->store('projects', 'public');
+        }
+
+        if ($request->has('tags')) {
+            $validated['tags'] = $this->parseTags($request->input('tags'));
+        }
+
+        unset($validated['image']);
+        $project->update($validated);
+
+        return response()->json([
+            'message' => 'Project berhasil diperbarui.',
+            'data' => $project,
+        ]);
+    }
+
+    public function destroy(Project $project): JsonResponse
+    {
+        if ($project->image_path) {
+            Storage::disk('public')->delete($project->image_path);
+        }
+
+        $project->delete();
+
+        return response()->json(['message' => 'Project berhasil dihapus.']);
+    }
+
+    private function parseTags(?string $raw): array
+    {
+        if (! $raw) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map('trim', explode(',', $raw))));
+    }
+}
