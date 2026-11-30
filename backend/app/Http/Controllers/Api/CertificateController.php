@@ -6,10 +6,83 @@ use App\Http\Controllers\Controller;
 use App\Models\Certificate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 class CertificateController extends Controller
 {
+    private function uploadToCloudinary($file, string $folder = 'portofolio-ads/certificates'): string
+    {
+        $cloudName = env('CLOUDINARY_CLOUD_NAME', 'vzgsspvu');
+        $apiKey    = env('CLOUDINARY_API_KEY', '297879865547554');
+        $apiSecret = env('CLOUDINARY_API_SECRET', 'arR-QrwP7qLeusiDLdqi8pz7MwM');
+        $timestamp = time();
+        $publicId  = uniqid('cert_', true);
+
+        $paramsToSign = [
+            'folder'    => $folder,
+            'public_id' => $publicId,
+            'timestamp' => $timestamp,
+        ];
+        ksort($paramsToSign);
+
+        $signatureBase = urldecode(http_build_query($paramsToSign)) . $apiSecret;
+        $signature     = sha1($signatureBase);
+
+        $response = Http::asMultipart()->post(
+            "https://api.cloudinary.com/v1_1/{$cloudName}/image/upload",
+            [
+                [
+                    'name'     => 'file',
+                    'contents' => fopen($file->getRealPath(), 'r'),
+                    'filename' => $file->getClientOriginalName(),
+                ],
+                [
+                    'name'     => 'api_key',
+                    'contents' => $apiKey,
+                ],
+                [
+                    'name'     => 'timestamp',
+                    'contents' => (string) $timestamp,
+                ],
+                [
+                    'name'     => 'folder',
+                    'contents' => $folder,
+                ],
+                [
+                    'name'     => 'public_id',
+                    'contents' => $publicId,
+                ],
+                [
+                    'name'     => 'signature',
+                    'contents' => $signature,
+                ],
+            ]
+        );
+
+        if (!$response->successful()) {
+            throw new \RuntimeException('Gagal mengupload gambar ke Cloudinary: ' . $response->body());
+        }
+
+        $url = $response->json('secure_url');
+        if (!$url) {
+            throw new \RuntimeException('URL gambar dari Cloudinary tidak ditemukan.');
+        }
+
+        return $url;
+    }
+
+    private function cleanupOldLocalFile(?string $path): void
+    {
+        if (!$path) {
+            return;
+        }
+
+        if (!preg_match('#^https?://#i', $path)) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+
     public function index(): JsonResponse
     {
         $certificates = Certificate::orderByDesc('issued_date')
@@ -31,7 +104,10 @@ class CertificateController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $validated['image_path'] = $request->file('image')->store('certificates', 'public');
+            $validated['image_path'] = $this->uploadToCloudinary(
+                $request->file('image'),
+                'portofolio-ads/certificates'
+            );
         }
 
         unset($validated['image']);
@@ -55,10 +131,11 @@ class CertificateController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            if ($certificate->image_path) {
-                Storage::disk('public')->delete($certificate->image_path);
-            }
-            $validated['image_path'] = $request->file('image')->store('certificates', 'public');
+            $this->cleanupOldLocalFile($certificate->image_path);
+            $validated['image_path'] = $this->uploadToCloudinary(
+                $request->file('image'),
+                'portofolio-ads/certificates'
+            );
         }
 
         unset($validated['image']);
@@ -77,10 +154,7 @@ class CertificateController extends Controller
 
     public function destroy(Certificate $certificate): JsonResponse
     {
-        if ($certificate->image_path) {
-            Storage::disk('public')->delete($certificate->image_path);
-        }
-
+        $this->cleanupOldLocalFile($certificate->image_path);
         $certificate->delete();
 
         return response()->json(['message' => 'Sertifikat berhasil dihapus.']);

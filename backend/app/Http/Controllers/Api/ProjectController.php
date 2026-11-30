@@ -6,10 +6,83 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
 {
+    private function uploadToCloudinary($file, string $folder = 'portofolio-ads/projects'): string
+    {
+        $cloudName = env('CLOUDINARY_CLOUD_NAME', 'vzgsspvu');
+        $apiKey    = env('CLOUDINARY_API_KEY', '297879865547554');
+        $apiSecret = env('CLOUDINARY_API_SECRET', 'arR-QrwP7qLeusiDLdqi8pz7MwM');
+        $timestamp = time();
+        $publicId  = uniqid('proj_', true);
+
+        $paramsToSign = [
+            'folder'    => $folder,
+            'public_id' => $publicId,
+            'timestamp' => $timestamp,
+        ];
+        ksort($paramsToSign);
+
+        $signatureBase = urldecode(http_build_query($paramsToSign)) . $apiSecret;
+        $signature     = sha1($signatureBase);
+
+        $response = Http::asMultipart()->post(
+            "https://api.cloudinary.com/v1_1/{$cloudName}/image/upload",
+            [
+                [
+                    'name'     => 'file',
+                    'contents' => fopen($file->getRealPath(), 'r'),
+                    'filename' => $file->getClientOriginalName(),
+                ],
+                [
+                    'name'     => 'api_key',
+                    'contents' => $apiKey,
+                ],
+                [
+                    'name'     => 'timestamp',
+                    'contents' => (string) $timestamp,
+                ],
+                [
+                    'name'     => 'folder',
+                    'contents' => $folder,
+                ],
+                [
+                    'name'     => 'public_id',
+                    'contents' => $publicId,
+                ],
+                [
+                    'name'     => 'signature',
+                    'contents' => $signature,
+                ],
+            ]
+        );
+
+        if (!$response->successful()) {
+            throw new \RuntimeException('Gagal mengupload gambar proyek ke Cloudinary: ' . $response->body());
+        }
+
+        $url = $response->json('secure_url');
+        if (!$url) {
+            throw new \RuntimeException('URL gambar proyek dari Cloudinary tidak ditemukan.');
+        }
+
+        return $url;
+    }
+
+    private function cleanupOldLocalFile(?string $path): void
+    {
+        if (!$path) {
+            return;
+        }
+
+        if (!preg_match('#^https?://#i', $path)) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+
     public function index(): JsonResponse
     {
         $projects = Project::orderBy('sort_order')->orderByDesc('id')->get();
@@ -37,7 +110,10 @@ class ProjectController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $validated['image_path'] = $request->file('image')->store('projects', 'public');
+            $validated['image_path'] = $this->uploadToCloudinary(
+                $request->file('image'),
+                'portofolio-ads/projects'
+            );
         }
 
         $validated['icon'] = $validated['icon'] ?: 'deployed_code';
@@ -68,10 +144,11 @@ class ProjectController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            if ($project->image_path) {
-                Storage::disk('public')->delete($project->image_path);
-            }
-            $validated['image_path'] = $request->file('image')->store('projects', 'public');
+            $this->cleanupOldLocalFile($project->image_path);
+            $validated['image_path'] = $this->uploadToCloudinary(
+                $request->file('image'),
+                'portofolio-ads/projects'
+            );
         }
 
         if ($request->has('tags')) {
@@ -89,10 +166,7 @@ class ProjectController extends Controller
 
     public function destroy(Project $project): JsonResponse
     {
-        if ($project->image_path) {
-            Storage::disk('public')->delete($project->image_path);
-        }
-
+        $this->cleanupOldLocalFile($project->image_path);
         $project->delete();
 
         return response()->json(['message' => 'Project berhasil dihapus.']);
