@@ -155,20 +155,25 @@ const STORY_CHAPTERS = [
   { href: "#contact", label: "06 · Kontak" },
 ];
 
-const makeProjectFallback = (title, stack) =>
+// Fallback visual bersih tanpa teks agar tidak menumpuk dengan caption kartu
+const makeProjectFallback = () =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
       <defs>
         <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#172038"/>
-          <stop offset="100%" stop-color="#0b0f1c"/>
+          <stop offset="0%" stop-color="#1e293b"/>
+          <stop offset="55%" stop-color="#0f172a"/>
+          <stop offset="100%" stop-color="#070a14"/>
         </linearGradient>
+        <radialGradient id="glow" cx="50%" cy="38%" r="45%">
+          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+        </radialGradient>
       </defs>
       <rect width="900" height="1200" fill="url(#bg)"/>
-      <circle cx="450" cy="480" r="140" fill="rgba(59,130,246,0.14)" stroke="#3b82f6" stroke-width="3"/>
-      <text x="450" y="495" text-anchor="middle" fill="#60a5fa" font-family="monospace" font-size="34" font-weight="700">&lt;/&gt;</text>
-      <text x="450" y="700" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="34" font-weight="600">${String(title || "Proyek").slice(0, 32)}</text>
-      <text x="450" y="755" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="22">${String(stack || "Web").slice(0, 32)}</text>
+      <rect width="900" height="1200" fill="url(#glow)"/>
+      <circle cx="450" cy="430" r="110" fill="rgba(59,130,246,0.12)" stroke="rgba(96,165,250,0.45)" stroke-width="2.5"/>
+      <path d="M405 402 L370 430 L405 458 M495 402 L530 430 L495 458 M465 390 L435 470" fill="none" stroke="#93c5fd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`,
   )}`;
 
@@ -541,9 +546,7 @@ export default function Portfolio({ currentRoute }) {
         return {
           id: p.id,
           indexLabel: String(idx + 1).padStart(2, "0"),
-          image:
-            resolveAssetUrl(rawImg) ||
-            makeProjectFallback(p.title || "Proyek", stackLabel),
+          image: resolveAssetUrl(rawImg) || makeProjectFallback(),
           title: p.title || "Proyek Tanpa Judul",
           stack: stackLabel,
           summary: p.summary || p.description || "",
@@ -1215,10 +1218,9 @@ export default function Portfolio({ currentRoute }) {
                               loading="eager"
                               decoding="async"
                               onError={(e) => {
-                                e.currentTarget.src = makeProjectFallback(
-                                  item.title,
-                                  item.stack,
-                                );
+                                if (e.currentTarget.dataset.fallbackApplied) return;
+                                e.currentTarget.dataset.fallbackApplied = "1";
+                                e.currentTarget.src = makeProjectFallback();
                               }}
                               style={{
                                 position: "absolute",
@@ -1233,7 +1235,7 @@ export default function Portfolio({ currentRoute }) {
                                 position: "absolute",
                                 inset: 0,
                                 background:
-                                  "linear-gradient(180deg, rgba(7,10,20,0.08) 20%, rgba(7,10,20,0.92) 100%)",
+                                  "linear-gradient(180deg, rgba(7,10,20,0.06) 24%, rgba(7,10,20,0.92) 68%, rgba(7,10,20,0.98) 100%)",
                               }}
                             />
                             <div
