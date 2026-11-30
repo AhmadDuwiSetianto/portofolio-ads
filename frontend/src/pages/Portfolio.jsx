@@ -16,7 +16,8 @@ const API_ORIGIN = (
 const resolveAssetUrl = (rawUrl) => {
   if (!rawUrl || typeof rawUrl !== "string") return "";
   const trimmed = rawUrl.trim();
-  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:"))
+    return trimmed;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(trimmed)) {
     return trimmed.replace(
       /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i,
@@ -226,8 +227,7 @@ export default function Portfolio({ currentRoute }) {
 
   // SEO Metadata & JSON-LD Schema
   useEffect(() => {
-    document.title =
-      "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
+    document.title = "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
 
     let metaDesc = document.querySelector('meta[name="description"]');
     if (!metaDesc) {
@@ -316,7 +316,9 @@ export default function Portfolio({ currentRoute }) {
         setCertificates(certsRes.value.data?.data || certsRes.value.data || []);
       }
       if (projectsRes.status === "fulfilled") {
-        setProjects(projectsRes.value.data?.data || projectsRes.value.data || []);
+        setProjects(
+          projectsRes.value.data?.data || projectsRes.value.data || [],
+        );
       }
     });
   }, []);
@@ -351,7 +353,10 @@ export default function Portfolio({ currentRoute }) {
     if (!aosElements.length) return;
 
     aosElements.forEach((el) => {
-      const delay = Math.min(Number(el.getAttribute("data-aos-delay") || 0), 320);
+      const delay = Math.min(
+        Number(el.getAttribute("data-aos-delay") || 0),
+        320,
+      );
       el.style.setProperty("--aos-delay", `${delay}ms`);
     });
 
@@ -487,8 +492,7 @@ export default function Portfolio({ currentRoute }) {
         return {
           id: p.id,
           image:
-            resolveAssetUrl(rawImg) ||
-            makeProjectFallback(p.title, stackLabel),
+            resolveAssetUrl(rawImg) || makeProjectFallback(p.title, stackLabel),
           label: p.title,
           issuer: stackLabel,
           meta: p.summary || p.description,
@@ -1066,25 +1070,19 @@ export default function Portfolio({ currentRoute }) {
             <span className="story-bridge-line" />
           </div>
 
-          {/* CHAPTER 04: PROJECTS (DAPAT DIGESER KIRI/KANAN DI DESKTOP & MOBILE) */}
+          {/* CHAPTER 04: PROJECTS (TAMPIL PASTI & DAPAT DIGESER KIRI/KANAN) */}
           <section className="s story-chapter" id="projects">
             <div className="w">
               <div className="sh">
                 <div>
-                  <span className="story-eyebrow mono" data-aos="fade-up">
+                  <span className="story-eyebrow mono">
                     Bab 04 · Karya Terpilih
                   </span>
-                  <h2 data-aos="fade-up" data-aos-delay="60">
-                    Proyek Pilihan
-                  </h2>
-                  <span
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="100"
-                  >
+                  <h2>Proyek Pilihan</h2>
+                  <span className="mono mu">
                     {isMobile
                       ? "Geser ke kiri / kanan · Ketuk kartu untuk detail"
-                      : "Geser kiri/kanan atau arahkan kursor · Klik untuk detail proyek"}
+                      : "Arahkan kursor untuk memperluas · Klik untuk detail proyek"}
                   </span>
                 </div>
                 <div
@@ -1154,7 +1152,114 @@ export default function Portfolio({ currentRoute }) {
 
               {accordionProjects.length === 0 ? (
                 <p className="mu">Belum ada project yang ditambahkan.</p>
+              ) : isMobile ? (
+                /* Tampilan Mobile: Slider Horizontal Langsung (Pasti Muncul & Bisa Digeser Kiri/Kanan) */
+                <div
+                  ref={projectScrollRef}
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    gap: 14,
+                    width: "100%",
+                    overflowX: "auto",
+                    overflowY: "hidden",
+                    WebkitOverflowScrolling: "touch",
+                    scrollSnapType: "x mandatory",
+                    scrollBehavior: "smooth",
+                    paddingBottom: 12,
+                  }}
+                >
+                  {accordionProjects.map((item, idx) => (
+                    <a
+                      key={item.id}
+                      href={item.link}
+                      aria-label={`Lihat detail proyek ${item.label}`}
+                      style={{
+                        flex: "0 0 82%",
+                        maxWidth: 320,
+                        height: 390,
+                        borderRadius: 18,
+                        overflow: "hidden",
+                        position: "relative",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "flex-end",
+                        scrollSnapAlign: "start",
+                        border: "1px solid rgba(148, 163, 184, 0.22)",
+                        background: "#0f172a",
+                        textDecoration: "none",
+                        color: "#ffffff",
+                      }}
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.label}
+                        loading="lazy"
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          background:
+                            "linear-gradient(180deg, rgba(7,10,20,0.08) 25%, rgba(7,10,20,0.92) 100%)",
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: "relative",
+                          zIndex: 2,
+                          padding: 18,
+                        }}
+                      >
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: 11,
+                            color: "#60a5fa",
+                            display: "block",
+                            marginBottom: 4,
+                          }}
+                        >
+                          {String(idx + 1).padStart(2, "0")} · {item.issuer}
+                        </span>
+                        <h3
+                          style={{
+                            fontSize: 18,
+                            margin: "0 0 6px",
+                            color: "#ffffff",
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {item.label}
+                        </h3>
+                        {item.meta && (
+                          <p
+                            style={{
+                              fontSize: 12.5,
+                              margin: 0,
+                              color: "rgba(226, 232, 240, 0.85)",
+                              display: "-webkit-box",
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: "vertical",
+                              overflow: "hidden",
+                            }}
+                          >
+                            {item.meta}
+                          </p>
+                        )}
+                      </div>
+                    </a>
+                  ))}
+                </div>
               ) : (
+                /* Tampilan Desktop: AccordionGallery Asli + Bisa Digeser dengan Tombol Panah */
                 <div
                   id="projects-gallery-wrap"
                   ref={projectScrollRef}
@@ -1162,36 +1267,23 @@ export default function Portfolio({ currentRoute }) {
                     width: "100%",
                     overflowX: "auto",
                     overflowY: "hidden",
-                    WebkitOverflowScrolling: "touch",
                     scrollBehavior: "smooth",
-                    paddingBottom: 10,
+                    paddingBottom: 8,
                   }}
                 >
-                  <div
-                    style={{
-                      minWidth: isMobile ? projectsTrackMinWidth : "100%",
-                      height: isMobile ? 420 : 500,
-                      display: "flex",
+                  <AccordionGallery
+                    items={accordionProjects}
+                    defaultIndex={Math.min(1, accordionProjects.length - 1)}
+                    expandRatio={0.52}
+                    trigger="hover"
+                    onItemClick={(item) => {
+                      window.location.hash = `#/projects/${item.id}`;
                     }}
-                  >
-                    <AccordionGallery
-                      items={accordionProjects}
-                      defaultIndex={Math.min(1, accordionProjects.length - 1)}
-                      expandRatio={0.52}
-                      trigger={isMobile ? "click" : "hover"}
-                      onItemClick={(item) => {
-                        window.location.hash = `#/projects/${item.id}`;
-                      }}
-                    />
-                  </div>
+                  />
                 </div>
               )}
             </div>
           </section>
-
-          <div className="story-bridge" aria-hidden="true">
-            <span className="story-bridge-line" />
-          </div>
 
           {/* CHAPTER 05: EXPERIENCE */}
           <section className="s alt story-chapter" id="experience">
