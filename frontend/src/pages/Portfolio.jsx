@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Lenis from "lenis";
+import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import api from "../api";
-import AnimatedList from "../components/AnimatedList";
+import ConcaveCarousel from "../components/ConcaveCarousel";
 import DarkVeil from "../components/DarkVeil";
-import DepthCarousel from "../components/DepthCarousel";
-import Folder from "../components/Folder";
 import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
 import SmokeCursor from "../components/SmokeCursor";
-import "../components/SkillsHorizontal.css";
+import "../electric-cloud-theme.css";
 
 const API_ORIGIN = (
   import.meta.env.VITE_API_URL || "https://portofolio-ads-api.wasmer.app/api"
@@ -41,9 +41,9 @@ const extractMediaUrl = (record, extraKeys = []) => {
   if (!record || typeof record !== "object") return "";
   const keys = [
     ...extraKeys,
+    "image_path",
     "image_url",
     "image",
-    "image_path",
     "thumbnail",
     "thumbnail_url",
     "cover_url",
@@ -63,7 +63,7 @@ const extractMediaUrl = (record, extraKeys = []) => {
     const val = record[key];
     if (typeof val === "string" && val.trim()) {
       const resolved = resolveAssetUrl(val);
-      if (resolved) return resolved;
+      if (resolved && !resolved.includes("/storage/http")) return resolved;
     } else if (val && typeof val === "object") {
       const nested = extractMediaUrl(val);
       if (nested) return nested;
@@ -81,51 +81,58 @@ const extractMediaUrl = (record, extraKeys = []) => {
   return "";
 };
 
+const getSkillLevelLabel = (percentage) => {
+  const score = Number(percentage) || 0;
+  if (score >= 85) return "Mahir";
+  if (score >= 75) return "Terampil";
+  return "Menengah";
+};
+
 const DEFAULT_PROGRAMMING_SKILLS = [
   {
-    id: "prog-it-support",
-    name: "Dasar IT & Troubleshooting",
+    id: "prog-web-app",
+    name: "Pengembangan Aplikasi Web",
     category: "programming",
-    icon: "computer",
+    icon: "web",
     description:
-      "Pemahaman dasar penggunaan komputer, instalasi perangkat lunak, pemeriksaan kendala umum, dan penanganan masalah teknis sederhana.",
+      "Perancangan dan pembangunan sistem informasi berbasis web untuk mendukung pencatatan serta pengelolaan data operasional.",
+    percentage: 80,
+  },
+  {
+    id: "prog-frontend",
+    name: "HTML, CSS, JavaScript",
+    category: "programming",
+    icon: "terminal",
+    description:
+      "Penyusunan antarmuka halaman web yang rapi, responsif, dan mudah digunakan di berbagai perangkat.",
+    percentage: 78,
+  },
+  {
+    id: "prog-backend",
+    name: "PHP, Laravel, MySQL",
+    category: "programming",
+    icon: "storage",
+    description:
+      "Pengelolaan alur aplikasi, autentikasi pengguna, serta struktur basis data untuk sistem administrasi.",
+    percentage: 80,
+  },
+  {
+    id: "prog-qa",
+    name: "Pengujian Fungsional Aplikasi",
+    category: "programming",
+    icon: "bug_report",
+    description:
+      "Pemeriksaan kesesuaian fitur, pencatatan kendala sistem, dan verifikasi kelayakan aplikasi sebelum digunakan.",
     percentage: 78,
   },
   {
     id: "prog-operating-system",
-    name: "Sistem Operasi & Perangkat Komputer",
+    name: "Pengelolaan Perangkat dan Sistem Operasi",
     category: "programming",
-    icon: "settings",
+    icon: "computer",
     description:
-      "Pemahaman dasar sistem operasi Windows, pengaturan perangkat, pengelolaan file, serta penggunaan aplikasi pendukung pekerjaan.",
-    percentage: 78,
-  },
-  {
-    id: "prog-frontend",
-    name: "HTML & CSS",
-    category: "programming",
-    icon: "web",
-    description:
-      "Pemahaman dasar pembuatan dan penyesuaian tampilan halaman web menggunakan HTML dan CSS.",
-    percentage: 75,
-  },
-  {
-    id: "prog-javascript",
-    name: "Dasar JavaScript",
-    category: "programming",
-    icon: "terminal",
-    description:
-      "Pemahaman dasar logika pemrograman dan penambahan interaksi sederhana pada halaman web.",
-    percentage: 70,
-  },
-  {
-    id: "prog-qa",
-    name: "Pengujian Aplikasi",
-    category: "programming",
-    icon: "bug_report",
-    description:
-      "Pemeriksaan fungsi aplikasi, pengujian fitur dasar, identifikasi kendala, dan pencatatan hasil pengujian.",
-    percentage: 76,
+      "Instalasi perangkat lunak kerja, pengaturan sistem operasi Windows, serta pemeliharaan perangkat operasional harian.",
+    percentage: 80,
   },
 ];
 
@@ -136,8 +143,8 @@ const ADMIN_OFFICE_SKILLS = [
     category: "office",
     icon: "description",
     description:
-      "Pembuatan dan pengeditan dokumen, penyusunan surat, pengaturan format, serta penyiapan laporan administrasi.",
-    percentage: 85,
+      "Penyusunan surat resmi, laporan kegiatan, notulensi, dan perapian format dokumen perkantoran.",
+    percentage: 86,
   },
   {
     id: "office-excel",
@@ -145,26 +152,26 @@ const ADMIN_OFFICE_SKILLS = [
     category: "office",
     icon: "table_chart",
     description:
-      "Penggunaan spreadsheet, rumus dasar, pengurutan dan penyaringan, serta pembuatan rekapitulasi sederhana.",
-    percentage: 78,
+      "Penginputan data, penggunaan rumus pengolahan tabel, penyaringan informasi, dan pembuatan laporan rekap.",
+    percentage: 85,
   },
   {
-    id: "office-suite",
-    name: "Microsoft Office",
+    id: "office-data-recap",
+    name: "Pengolahan dan Rekapitulasi Data",
     category: "office",
-    icon: "workspaces",
+    icon: "analytics",
     description:
-      "Penggunaan Word, Excel, dan PowerPoint untuk mendukung pekerjaan administrasi dan kebutuhan operasional.",
-    percentage: 82,
+      "Pengecekan ketepatan data, pengelompokan informasi, dan penyusunan ringkasan laporan secara berkala.",
+    percentage: 85,
   },
   {
-    id: "office-administration",
-    name: "Administrasi & Pencatatan",
+    id: "office-document-drafting",
+    name: "Penyusunan Dokumen",
     category: "office",
-    icon: "assignment",
+    icon: "edit_document",
     description:
-      "Pencatatan kegiatan, pemeriksaan kelengkapan berkas, penyusunan rekap, dan penataan dokumen administrasi.",
-    percentage: 82,
+      "Pembuatan dokumen administrasi, panduan operasional, dan kelengkapan berkas sesuai standar kerja.",
+    percentage: 85,
   },
   {
     id: "office-archiving",
@@ -172,40 +179,49 @@ const ADMIN_OFFICE_SKILLS = [
     category: "office",
     icon: "folder_managed",
     description:
-      "Penataan dan pengelompokan arsip fisik maupun operasional agar dokumen mudah ditemukan dan digunakan kembali.",
-    percentage: 84,
+      "Penataan, penamaan, dan pengelompokan arsip fisik maupun digital agar mudah ditelusuri kembali.",
+    percentage: 86,
+  },
+  {
+    id: "office-administration",
+    name: "Administrasi dan Pencatatan",
+    category: "office",
+    icon: "assignment",
+    description:
+      "Pencatatan aktivitas operasional, verifikasi kelengkapan berkas, serta pemantauan alur dokumen masuk dan keluar.",
+    percentage: 85,
   },
 ];
 
 const EXPERIENCE = [
   {
-    period: "2025 — 2026",
-    role: "Mahasiswa Teknologi Informasi",
-    place: "ITSNU Pekalongan",
-    desc: "Mempelajari dasar teknologi informasi, penggunaan perangkat lunak, pemrograman, analisis kebutuhan sistem, serta penyelesaian masalah secara terstruktur.",
-  },
-  {
-    period: "Pengalaman Magang",
-    role: "Peserta Magang — Creatifa Multimedia",
-    place: "Creatifa Multimedia",
-    desc: "Membantu pembuatan antarmuka (UI) untuk aplikasi web pengelolaan data pelanggan serta mendukung penyesuaian tampilan sesuai kebutuhan proyek.",
-  },
-  {
     period: "2022 — 2026",
     role: "S1 Teknologi Informasi",
     place: "ITSNU Pekalongan · IPK 3,66",
-    desc: "Menempuh pendidikan Teknologi Informasi dengan pembelajaran terkait komputer, aplikasi perkantoran, sistem informasi, pengembangan web, dan pemecahan masalah.",
+    desc: "Menempuh pendidikan di bidang teknologi informasi dengan fokus pada sistem informasi, pengelolaan data, pengembangan aplikasi web, serta penerapan teknologi untuk mendukung proses kerja.",
+  },
+  {
+    period: "Magang",
+    role: "Web & UI Developer Intern",
+    place: "Creatifa Multimedia",
+    desc: "Berkontribusi dalam pengembangan antarmuka web pengelolaan data pelanggan, penyesuaian tampilan halaman, serta dokumentasi kebutuhan fitur bersama tim.",
+  },
+  {
+    period: "Sertifikasi",
+    role: "Junior Web Developer & Graphic Designer",
+    place: "LSP TIK & BBPVP Semarang",
+    desc: "Mengikuti pelatihan vokasi dan uji kompetensi di bidang pemrograman web terstruktur, pengelolaan basis data, serta penyusunan materi visual komunikasi.",
   },
 ];
 
 const STORY_CHAPTERS = [
-  { href: "#hero", label: "00 · Beranda" },
-  { href: "#about", label: "01 · Profil" },
-  { href: "#skills", label: "02 · Keahlian" },
-  { href: "#certificates", label: "03 · Sertifikat" },
-  { href: "#projects", label: "04 · Proyek" },
-  { href: "#experience", label: "05 · Pengalaman" },
-  { href: "#contact", label: "06 · Kontak" },
+  { href: "#hero", label: "Beranda" },
+  { href: "#about", label: "Tentang" },
+  { href: "#skills", label: "Keahlian" },
+  { href: "#certificates", label: "Sertifikasi" },
+  { href: "#projects", label: "Proyek" },
+  { href: "#experience", label: "Pengalaman" },
+  { href: "#contact", label: "Kontak" },
 ];
 
 const detectSkillCategory = (skill) => {
@@ -214,33 +230,13 @@ const detectSkillCategory = (skill) => {
   }
   const text = `${skill.name || ""} ${skill.description || ""}`.toLowerCase();
   if (
-    /(word|excel|office|admin|arsip|archiv|data entry|administrasi)/.test(text)
+    /(word|excel|office|admin|arsip|archiv|data entry|administrasi|dokumen|rekap)/.test(
+      text,
+    )
   ) {
     return "office";
   }
   return "programming";
-};
-
-const smoothScrollToY = (targetY, duration = 750) => {
-  const startY = window.scrollY;
-  const diff = targetY - startY;
-  if (Math.abs(diff) < 2) return;
-
-  const startTime = performance.now();
-  const easeInOutCubic = (t) =>
-    t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-  const step = (now) => {
-    const elapsed = now - startTime;
-    const progress = Math.min(1, elapsed / duration);
-    const eased = easeInOutCubic(progress);
-    window.scrollTo(0, startY + diff * eased);
-    if (progress < 1) {
-      requestAnimationFrame(step);
-    }
-  };
-
-  requestAnimationFrame(step);
 };
 
 const upsertMeta = (attrName, attrValue, content) => {
@@ -255,28 +251,70 @@ const upsertMeta = (attrName, attrValue, content) => {
 
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
-  const projectsSectionRef = useRef(null);
-  const descViewportRef = useRef(null);
+  const lenisRef = useRef(null);
 
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
   const [projects, setProjects] = useState([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [activeSection, setActiveSection] = useState("#hero");
-  const [scrollProgress, setScrollProgress] = useState(0);
   const [copied, setTersalin] = useState(false);
+
   const [themeMode, setThemeMode] = useState(
-    () => localStorage.getItem("theme") || "dark",
+    () =>
+      document.documentElement.dataset.theme ||
+      localStorage.getItem("theme") ||
+      "dark",
   );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
-  const [scrollSlideIdx, setScrollSlideIdx] = useState(0);
-  const [carouselIdx, setCarouselIdx] = useState(0);
-  const [descViewportWidth, setDescViewportWidth] = useState(0);
 
   useEffect(() => {
-    const title = "Ahmad Duwi Setianto — Portofolio Staff IT & Administrasi";
+    document.documentElement.setAttribute("data-theme", themeMode);
+    localStorage.setItem("theme", themeMode);
+  }, [themeMode]);
+
+  const { scrollYProgress } = useScroll();
+  const smoothScrollProgress = useSpring(scrollYProgress, {
+    stiffness: 160,
+    damping: 28,
+    mass: 0.25,
+  });
+
+  const { scrollYProgress: heroScrollProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroTextY = useTransform(heroScrollProgress, [0, 1], [0, -64]);
+  const heroTextOpacity = useTransform(heroScrollProgress, [0, 0.85], [1, 0.2]);
+
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.4,
+    });
+    lenisRef.current = lenis;
+
+    let rafId;
+    const raf = (time) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const title = "Ahmad Duwi Setianto — Portofolio IT & Administrasi";
     const description =
-      "Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan. Siap mendukung operasional Staff IT, troubleshooting, pengembangan web, dan administrasi perkantoran.";
+      "Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan (IPK 3,66) dengan pengalaman dalam pengembangan aplikasi web, pengelolaan dokumen, pengolahan data, dan administrasi.";
     const canonicalUrl = "https://ahmad-duwi-setianto.vercel.app/";
 
     document.title = title;
@@ -294,36 +332,6 @@ export default function Portfolio({ currentRoute }) {
       document.head.appendChild(canonicalLink);
     }
     canonicalLink.setAttribute("href", canonicalUrl);
-
-    const scriptId = "seo-person-schema";
-    let ldScript = document.getElementById(scriptId);
-    if (!ldScript) {
-      ldScript = document.createElement("script");
-      ldScript.id = scriptId;
-      ldScript.type = "application/ld+json";
-      document.head.appendChild(ldScript);
-    }
-    ldScript.textContent = JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "Person",
-      name: "Ahmad Duwi Setianto",
-      jobTitle: "Staff IT & Administrasi",
-      url: canonicalUrl,
-      alumniOf: {
-        "@type": "CollegeOrUniversity",
-        name: "ITSNU Pekalongan",
-      },
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "Pekalongan",
-        addressRegion: "Jawa Tengah",
-        addressCountry: "ID",
-      },
-      sameAs: [
-        "https://www.linkedin.com/in/ahmad-duwi-setianto-47970228b/",
-        "https://github.com/AhmadDuwiSetianto",
-      ],
-    });
   }, []);
 
   useEffect(() => {
@@ -344,16 +352,6 @@ export default function Portfolio({ currentRoute }) {
     window.addEventListener("resize", onResize, { passive: true });
     return () => window.removeEventListener("resize", onResize);
   }, []);
-
-  useEffect(() => {
-    const el = descViewportRef.current;
-    if (!el) return;
-    const updateWidth = () => setDescViewportWidth(el.clientWidth);
-    updateWidth();
-    const ro = new ResizeObserver(updateWidth);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [projects.length, projectsLoading]);
 
   useEffect(() => {
     let active = true;
@@ -433,44 +431,6 @@ export default function Portfolio({ currentRoute }) {
     return () => observer.disconnect();
   }, [programmingSkills, officeSkills, certificates, projects]);
 
-  /* Scroll ke bawah otomatis menggeser slide DepthCarousel di Chapter 04 */
-  useEffect(() => {
-    const sectionEl = projectsSectionRef.current;
-    if (!sectionEl || projects.length < 2) return;
-
-    let ticking = false;
-    let lastIdx = 0;
-
-    const updateSlideByScroll = () => {
-      ticking = false;
-      const rect = sectionEl.getBoundingClientRect();
-      const vh = window.innerHeight || 800;
-      const totalTravel = Math.max(rect.height - vh * 0.35, 1);
-      const passed = Math.min(Math.max(vh * 0.65 - rect.top, 0), totalTravel);
-      const ratio = passed / totalTravel;
-      const nextIdx = Math.min(
-        projects.length - 1,
-        Math.floor(ratio * projects.length),
-      );
-
-      if (nextIdx !== lastIdx) {
-        lastIdx = nextIdx;
-        setScrollSlideIdx(nextIdx);
-      }
-    };
-
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(updateSlideByScroll);
-      }
-    };
-
-    updateSlideByScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [projects.length]);
-
   useEffect(() => {
     const sectionIds = STORY_CHAPTERS.map((c) => c.href);
     let sectionOffsets = [];
@@ -487,16 +447,10 @@ export default function Portfolio({ currentRoute }) {
         .filter(Boolean);
     };
 
-    const updateScrollState = () => {
+    const updateActiveChapter = () => {
       ticking = false;
       const y = window.scrollY;
       const vh = window.innerHeight;
-      const maxScroll = document.documentElement.scrollHeight - vh;
-
-      if (maxScroll > 0) {
-        setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
-      }
-
       const pos = y + vh * 0.35;
       let current = "#hero";
       for (let i = 0; i < sectionOffsets.length; i++) {
@@ -510,12 +464,12 @@ export default function Portfolio({ currentRoute }) {
     const onScroll = () => {
       if (!ticking) {
         ticking = true;
-        requestAnimationFrame(updateScrollState);
+        requestAnimationFrame(updateActiveChapter);
       }
     };
 
     measureOffsets();
-    updateScrollState();
+    updateActiveChapter();
 
     const ro = new ResizeObserver(measureOffsets);
     ro.observe(document.body);
@@ -529,16 +483,27 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [certificates, projects]);
 
-  const handleSmoothAnchor = (e, selector, duration = 750) => {
+  const handleSmoothAnchor = (e, selector, duration = 1.1) => {
     e.preventDefault();
+    const lenis = lenisRef.current;
+
     if (selector === "#/" || selector === "#hero") {
-      smoothScrollToY(0, duration);
+      if (lenis) {
+        lenis.scrollTo(0, { duration });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
+
     const target = document.querySelector(selector);
     if (target) {
-      const top = target.getBoundingClientRect().top + window.scrollY - 24;
-      smoothScrollToY(Math.max(0, top), duration);
+      if (lenis) {
+        lenis.scrollTo(target, { offset: -24, duration });
+      } else {
+        const top = target.getBoundingClientRect().top + window.scrollY - 24;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      }
     }
   };
 
@@ -548,18 +513,19 @@ export default function Portfolio({ currentRoute }) {
     setTimeout(() => setTersalin(false), 2200);
   };
 
-  const folderCertItems = useMemo(
+  const concaveCertItems = useMemo(
     () =>
       certificates.map((cert) => ({
         id: cert.id,
         title: cert.title,
-        description: `${cert.issuer}${cert.issued_date ? ` · ${cert.issued_date}` : ""}`,
+        issuer: cert.issuer,
+        issued_date: cert.issued_date || "",
         image: extractMediaUrl(cert) || undefined,
       })),
     [certificates],
   );
 
-  const projectSlides = useMemo(
+  const projectCards = useMemo(
     () =>
       projects.map((p, idx) => {
         const tags = Array.isArray(p.tags)
@@ -567,73 +533,33 @@ export default function Portfolio({ currentRoute }) {
           : typeof p.tags === "string"
             ? p.tags.split(",").map((t) => t.trim()).filter(Boolean)
             : [];
-        const stackLabel = tags.slice(0, 3).join(" / ") || "Proyek Web";
+        const normalizedTags =
+          tags.length > 0 ? tags : ["Laravel", "MySQL", "Aplikasi Web"];
         const image = extractMediaUrl(p);
         return {
-          id: p.id,
+          id: p.id ?? idx,
           image,
-          alt: p.title || `Proyek ${idx + 1}`,
-          title: p.title || `Proyek ${idx + 1}`,
-          stack: stackLabel,
+          alt: p.title || "Proyek Web",
+          title: p.title || "Proyek Sistem Web",
+          category: p.category || "Aplikasi Web",
+          primaryTech: normalizedTags[0] || "Laravel",
+          tags: normalizedTags,
           description:
             p.description ||
             p.summary ||
-            "Deskripsi proyek belum ditambahkan.",
+            "Aplikasi berbasis web yang dikembangkan untuk mendukung pencatatan, pengelolaan data, dan kebutuhan operasional.",
         };
       }),
     [projects],
   );
 
-  const depthCarouselItems = useMemo(
-    () =>
-      projectSlides.map((item) => ({
-        id: item.id,
-        image: item.image,
-        alt: item.alt,
-      })),
-    [projectSlides],
-  );
-
-  const safeIdx =
-    projectSlides.length > 0
-      ? ((carouselIdx % projectSlides.length) + projectSlides.length) %
-        projectSlides.length
-      : 0;
-
-  const renderSkillRow = (skill, _index, isSelected) => (
-    <div className="skill-al-row">
-      <div className="skill-al-top">
-        <div className="skill-al-title">
-          <span className="skill-al-icon-box" aria-hidden="true">
-            <span className="ms" style={{ fontSize: 18 }}>
-              {skill.icon || "code"}
-            </span>
-          </span>
-          <h4>{skill.name}</h4>
-        </div>
-        <span className="skill-al-pct mono">{skill.percentage}%</span>
-      </div>
-      <p className="mu skill-al-desc">{skill.description}</p>
-      <div className="bar" aria-hidden="true">
-        <i
-          style={{
-            width: `${skill.percentage}%`,
-            transform: isSelected ? "scaleX(1)" : undefined,
-          }}
-        />
-      </div>
-    </div>
-  );
-
-  const isDark = themeMode === "dark";
-
   return (
     <>
       <SmokeCursor />
 
-      <div
+      <motion.div
         id="scroll-progress"
-        style={{ transform: `scaleX(${scrollProgress})` }}
+        style={{ scaleX: smoothScrollProgress, transformOrigin: "0% 50%" }}
         aria-hidden="true"
       />
 
@@ -643,14 +569,14 @@ export default function Portfolio({ currentRoute }) {
         onThemeChange={setThemeMode}
       />
 
-      <aside className="story-rail mono" aria-label="Navigasi bab portofolio">
+      <aside className="story-rail mono" aria-label="Navigasi bagian portofolio">
         {STORY_CHAPTERS.map((ch) => (
           <a
             key={ch.href}
             href={ch.href}
             aria-label={ch.label}
             className={activeSection === ch.href ? "active" : ""}
-            onClick={(e) => handleSmoothAnchor(e, ch.href, 750)}
+            onClick={(e) => handleSmoothAnchor(e, ch.href, 1.1)}
           >
             <span className="rail-label">{ch.label}</span>
             <i className="rail-dot" aria-hidden="true" />
@@ -658,870 +584,756 @@ export default function Portfolio({ currentRoute }) {
         ))}
       </aside>
 
-      <div className="unified-darkveil-stage">
-        <div
-          className="unified-darkveil-sticky"
-          aria-hidden="true"
-          style={{
-            background: isDark
-              ? "radial-gradient(ellipse at 50% 18%, rgba(79, 70, 229, 0.22) 0%, #070a14 72%)"
-              : "radial-gradient(ellipse at 50% 18%, #e0e7ff 0%, #f8fafc 72%)",
-          }}
-        >
+      {/* =======================================================
+          HERO SECTION
+         ======================================================= */}
+      <section
+        id="hero"
+        ref={heroRef}
+        className="hero-isolated"
+        aria-label="Beranda"
+      >
+        <div className="hero-veil-layer" aria-hidden="true">
           <DarkVeil
-            color="#4f46e5"
-            speed={isMobile ? 0.2 : 0.4}
+            color="#84cc16"
+            speed={isMobile ? 0.2 : 0.36}
             scale={1.05}
             flow={1}
-            sheen={isMobile ? 0.18 : 0.32}
-            glow={isMobile ? 0.22 : 0.38}
+            sheen={isMobile ? 0.14 : 0.24}
+            glow={isMobile ? 0.16 : 0.28}
             grain={0}
             quality={isMobile ? 0.2 : 0.42}
             mouseInteraction={!isMobile}
-            mouseStrength={1}
+            mouseStrength={0.9}
             intro={false}
             fade={0}
-            opacity={isDark ? 0.95 : 0.45}
-            lightMode={!isDark}
+            opacity={0.55}
+            lightMode={false}
           />
         </div>
 
-        {/* CHAPTER 00: HERO */}
-        <section id="hero" ref={heroRef} aria-label="Beranda">
-          <LanyardCanvas heroRef={heroRef} />
+        <LanyardCanvas heroRef={heroRef} />
 
-          <div className="hc">
-            <div>
-              <h1>
-                <span
-                  data-aos="fade-up"
-                  data-aos-delay="60"
-                  style={{ display: "inline-block" }}
-                >
-                  Siap mendukung
-                </span>{" "}
-                <span
-                  className="accent-word"
-                  data-aos="fade-up"
-                  data-aos-delay="120"
-                  style={{ display: "inline-block" }}
-                >
-                  operasional
-                </span>{" "}
-                <span
-                  data-aos="fade-up"
-                  data-aos-delay="180"
-                  style={{ display: "inline-block" }}
-                >
-                  IT &amp; administrasi.
-                </span>
-              </h1>
+        <motion.div
+          className="hc"
+          style={{
+            y: heroTextY,
+            opacity: heroTextOpacity,
+            position: "relative",
+            zIndex: 2,
+          }}
+        >
+          <div>
+            <div
+              className="hero-status-chip"
+              data-aos="fade-up"
+              data-aos-delay="20"
+            >
+              <span className="hero-status-dot" aria-hidden="true" />
+              <span>Ahmad Duwi Setianto · Pekalongan</span>
+            </div>
 
-              <p
-                className="mu hero-desc"
+            <h1>
+              <span
                 data-aos="fade-up"
-                data-aos-delay="220"
+                data-aos-delay="60"
+                style={{ display: "inline-block" }}
               >
-                Halo, saya Ahmad, lulusan Teknologi Informasi yang tertarik
-                berkarier sebagai Staff IT maupun staf administrasi. Saya
-                memiliki kemampuan dasar komputer dan aplikasi perkantoran,
-                teliti dalam menangani dokumen, serta siap mempelajari kebutuhan
-                dan prosedur kerja perusahaan.
-              </p>
+                Mengenal Saya Melalui
+              </span>{" "}
+              <span
+                className="accent-word"
+                data-aos="fade-up"
+                data-aos-delay="110"
+              >
+                Karya
+              </span>{" "}
+              <span
+                className="hero-title-gradient"
+                data-aos="fade-up"
+                data-aos-delay="160"
+                style={{ display: "inline-block" }}
+              >
+                dan Pengalaman.
+              </span>
+            </h1>
 
-              <div className="hero-cta">
-                <a
-                  className="btn p"
-                  href="#/projects"
-                  aria-label="Lihat daftar proyek"
-                  data-aos="fade-up"
-                  data-aos-delay="260"
-                >
-                  <span>Lihat Proyek</span>
-                  <span
-                    className="ms"
-                    style={{ fontSize: 17 }}
-                    aria-hidden="true"
-                  >
-                    arrow_forward
-                  </span>
-                </a>
-                <a
-                  className="btn"
-                  href="#about"
-                  aria-label="Gulir ke bagian Tentang Saya"
-                  data-aos="fade-up"
-                  data-aos-delay="300"
-                  onClick={(e) => handleSmoothAnchor(e, "#about", 750)}
-                >
-                  <span>Tentang Saya</span>
-                </a>
+            <p
+              className="hero-desc"
+              data-aos="fade-up"
+              data-aos-delay="200"
+            >
+              Lulusan S1 Teknologi Informasi dengan pengalaman dalam
+              pengembangan aplikasi web, pengelolaan dokumen, pengolahan data,
+              dan kegiatan administrasi.
+            </p>
+
+            <div
+              className="hero-tags-row"
+              data-aos="fade-up"
+              data-aos-delay="230"
+            >
+              <span className="hero-mini-tag">Teknologi Informasi</span>
+              <span className="hero-mini-tag">Administrasi</span>
+              <span className="hero-mini-tag">Microsoft Office</span>
+            </div>
+
+            <div className="hero-cta">
+              <a
+                className="btn p"
+                href="#projects"
+                aria-label="Lihat portofolio"
+                data-aos="fade-up"
+                data-aos-delay="260"
+                onClick={(e) => handleSmoothAnchor(e, "#projects", 1.1)}
+              >
+                <span>Lihat Portofolio</span>
+              </a>
+              <a
+                className="btn"
+                href="#about"
+                aria-label="Tentang saya"
+                data-aos="fade-up"
+                data-aos-delay="290"
+                onClick={(e) => handleSmoothAnchor(e, "#about", 1.1)}
+              >
+                <span>Tentang Saya</span>
+              </a>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      <main className="story-flow">
+        {/* =======================================================
+            ABOUT SECTION (TANPA CARD, GAMBAR DI KIRI, PENJELASAN DI KANAN)
+           ======================================================= */}
+        <section className="s sec-about story-chapter" id="about">
+          <div className="w">
+            <div className="sec-header-center" data-aos="fade-up">
+              <span className="sec-kicker-pill">Profil</span>
+              <h2>
+                Tentang <span className="h2-lime">Saya</span>
+              </h2>
+              <p className="mu">
+                Mengenal latar belakang, pengalaman, dan kemampuan yang saya
+                miliki.
+              </p>
+            </div>
+
+            <div className="about-split-grid">
+              {/* Kolom Kiri: Gambar Karikatur */}
+              <div
+                className="about-character-col"
+                data-aos="fade-right"
+                data-aos-delay="80"
+              >
+                <div className="about-character-glow">
+                  <img
+                    src="/images/karikatur-profil.png"
+                    alt="Ilustrasi Ahmad Duwi Setianto berseragam ITSNU Pekalongan"
+                    className="about-character-img"
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+
+              {/* Kolom Kanan: Penjelasan & Info Singkat */}
+              <div
+                className="about-content-col"
+                data-aos="fade-left"
+                data-aos-delay="120"
+              >
+                <h3 className="about-lead">
+                  Halo, saya Ahmad Duwi Setianto, lulusan S1 Teknologi
+                  Informasi ITSNU Pekalongan dengan IPK 3,66.
+                </h3>
+
+                <p className="about-paragraph">
+                  Saya memiliki pengalaman melalui kegiatan magang, proyek
+                  pengembangan sistem informasi, serta pelatihan dan uji
+                  kompetensi. Latar belakang pendidikan memberikan saya
+                  pemahaman mengenai teknologi informasi, pengelolaan data, dan
+                  penggunaan aplikasi untuk mendukung kebutuhan pekerjaan.
+                </p>
+
+                <p className="about-paragraph">
+                  Saya juga memiliki kemampuan dalam pengolahan data menggunakan
+                  Microsoft Excel, penyusunan dokumen, pengarsipan, serta
+                  pengembangan aplikasi berbasis web. Saya senang mempelajari
+                  hal baru, bekerja secara terstruktur, dan menyelesaikan
+                  tanggung jawab dengan teliti.
+                </p>
+
+                <div className="about-meta-grid">
+                  <div className="about-meta-item">
+                    <span className="about-meta-label">Domisili</span>
+                    <span className="about-meta-val">
+                      Pekalongan, Jawa Tengah
+                    </span>
+                  </div>
+                  <div className="about-meta-item">
+                    <span className="about-meta-label">Pendidikan</span>
+                    <span className="about-meta-val">
+                      S1 Teknologi Informasi
+                    </span>
+                  </div>
+                  <div className="about-meta-item">
+                    <span className="about-meta-label">IPK</span>
+                    <span className="about-meta-val">3,66</span>
+                  </div>
+                  <div className="about-meta-item">
+                    <span className="about-meta-label">Fokus Karier</span>
+                    <span className="about-meta-val">
+                      IT dan Administrasi
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <main className="story-flow">
-          {/* CHAPTER 01: ABOUT */}
-          <section className="s alt story-chapter" id="about">
-            <div className="w">
-              <div className="sh">
-                <div>
-                  <span className="story-eyebrow mono" data-aos="fade-up">
-                    Bab 01 · Profil &amp; Tujuan
+        {/* =======================================================
+            SKILLS SECTION
+           ======================================================= */}
+        <section className="s sec-skills story-chapter" id="skills">
+          <div className="w">
+            <div className="sec-header-center" data-aos="fade-up">
+              <span className="sec-kicker-pill">Keahlian</span>
+              <h2>
+                Kompetensi dan <span className="h2-lime">Keahlian</span>
+              </h2>
+              <p className="mu">
+                Kemampuan yang saya kembangkan melalui pendidikan, pengalaman
+                praktik, pelatihan, dan pengerjaan proyek.
+              </p>
+            </div>
+
+            <div className="skills-groups-stack">
+              <div
+                className="skills-group-block"
+                data-aos="fade-up"
+                data-aos-delay="100"
+              >
+                <div className="skills-group-head">
+                  <h3>Teknologi Informasi</h3>
+                  <span className="skills-col-badge">
+                    {programmingSkills.length} Kompetensi
                   </span>
-                  <h2 data-aos="fade-up" data-aos-delay="60">
-                    Tentang Saya
-                  </h2>
-                  <p
-                    className="mu story-lead"
-                    data-aos="fade-up"
-                    data-aos-delay="100"
-                  >
-                    Saya memiliki latar belakang pendidikan Teknologi Informasi
-                    dan tertarik berkarier sebagai Staff IT maupun staf
-                    administrasi. Saya ingin menerapkan kemampuan komputer,
-                    penggunaan aplikasi perkantoran, pengelolaan dokumen, dan
-                    pemecahan masalah untuk mendukung kegiatan operasional
-                    perusahaan.
-                  </p>
                 </div>
-                <span
-                  className="mono mu"
-                  data-aos="fade-up"
-                  data-aos-delay="120"
-                >
-                  Pekalongan, Jawa Tengah · Indonesia
-                </span>
+
+                <div className="skills-cards-grid">
+                  {programmingSkills.map((skill) => (
+                    <article className="skill-clean-card" key={skill.id}>
+                      <div>
+                        <div
+                          className="skill-clean-top"
+                          style={{ marginBottom: 14 }}
+                        >
+                          <span
+                            className="skill-clean-icon"
+                            aria-hidden="true"
+                          >
+                            <span className="ms" style={{ fontSize: 20 }}>
+                              {skill.icon || "code"}
+                            </span>
+                          </span>
+                          <span className="skill-clean-pct">
+                            {getSkillLevelLabel(skill.percentage)}
+                          </span>
+                        </div>
+                        <div className="skill-clean-body">
+                          <h4>{skill.name}</h4>
+                          <p className="mu">{skill.description}</p>
+                        </div>
+                      </div>
+
+                      <div className="skill-clean-meter" aria-hidden="true">
+                        <span style={{ width: `${skill.percentage}%` }} />
+                      </div>
+                    </article>
+                  ))}
+                </div>
               </div>
 
               <div
-                style={{ display: "flex", flexDirection: "column", gap: 18 }}
+                className="skills-group-block"
+                data-aos="fade-up"
+                data-aos-delay="150"
               >
-                <div className="c" data-aos="fade-up" data-aos-delay="140">
-                  <p className="mono mu">Prinsip Kerja</p>
-                  <h3
-                    style={{
-                      fontSize: "clamp(22px, 2.6vw, 30px)",
-                      margin: "12px 0 16px",
-                    }}
-                  >
-                    “Bekerja dengan teliti, berpikir terstruktur, dan terus
-                    belajar.”
-                  </h3>
-                  <p className="mu" style={{ margin: 0 }}>
-                    Saya merupakan lulusan S1 Teknologi Informasi yang memiliki
-                    minat pada bidang teknologi informasi dan administrasi. Saya
-                    memiliki pemahaman penggunaan komputer dan aplikasi
-                    perkantoran, penyusunan serta pengarsipan dokumen, dan dasar
-                    pengembangan web. Saya senang mempelajari hal baru, bekerja
-                    secara teliti, dan membantu menyelesaikan kebutuhan
-                    operasional.
-                  </p>
+                <div className="skills-group-head">
+                  <h3>Administrasi dan Pengelolaan Data</h3>
+                  <span className="skills-col-badge">
+                    {officeSkills.length} Kompetensi
+                  </span>
                 </div>
 
-                <div className="mt" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                  <div className="c" data-aos="fade-right" data-aos-delay="160">
-                    <p className="mono mu">Komitmen</p>
-                    <div className="num">100%</div>
-                    <p className="mu" style={{ margin: 0, fontSize: 13.5 }}>
-                      Ketelitian, tanggung jawab, dan kemauan belajar.
-                    </p>
-                  </div>
-                  <div className="c" data-aos="fade-left" data-aos-delay="200">
-                    <p className="mono mu">Pengembangan</p>
-                    <div className="num">IT</div>
-                    <p className="mu" style={{ margin: 0, fontSize: 13.5 }}>
-                      Teknologi Informasi &amp; Administrasi.
-                    </p>
-                  </div>
+                <div className="skills-cards-grid">
+                  {officeSkills.map((skill) => (
+                    <article className="skill-clean-card" key={skill.id}>
+                      <div>
+                        <div
+                          className="skill-clean-top"
+                          style={{ marginBottom: 14 }}
+                        >
+                          <span
+                            className="skill-clean-icon"
+                            aria-hidden="true"
+                          >
+                            <span className="ms" style={{ fontSize: 20 }}>
+                              {skill.icon || "description"}
+                            </span>
+                          </span>
+                          <span className="skill-clean-pct">
+                            {getSkillLevelLabel(skill.percentage)}
+                          </span>
+                        </div>
+                        <div className="skill-clean-body">
+                          <h4>{skill.name}</h4>
+                          <p className="mu">{skill.description}</p>
+                        </div>
+                      </div>
+
+                      <div className="skill-clean-meter" aria-hidden="true">
+                        <span style={{ width: `${skill.percentage}%` }} />
+                      </div>
+                    </article>
+                  ))}
                 </div>
               </div>
             </div>
-          </section>
-
-          <div className="story-bridge" aria-hidden="true">
-            <span className="story-bridge-line" />
           </div>
+        </section>
 
-          {/* CHAPTER 02: SKILLS */}
-          <section className="s story-chapter" id="skills">
-            <div className="w">
-              <div className="sh">
-                <div>
-                  <span className="story-eyebrow mono" data-aos="fade-up">
-                    Bab 02 · Keahlian
-                  </span>
-                  <h2 data-aos="fade-up" data-aos-delay="60">
-                    Keahlian
-                  </h2>
-                  <p
-                    className="mu story-lead"
-                    data-aos="fade-up"
-                    data-aos-delay="100"
-                  >
-                    Kemampuan dasar teknologi informasi dan administrasi yang
-                    dapat mendukung pekerjaan teknis maupun kegiatan operasional
-                    kantor.
-                  </p>
-                </div>
-                <span
-                  className="mono mu"
-                  data-aos="fade-up"
-                  data-aos-delay="120"
-                >
-                  Teknologi Informasi &amp; Administrasi
-                </span>
-              </div>
-
-              <div className="skills-2col">
-                <div
-                  className="skills-col"
-                  data-aos="fade-right"
-                  data-aos-delay="140"
-                >
-                  <div className="skills-col-header">
-                    <h3>Dasar IT &amp; Komputer</h3>
-                    <span className="skills-col-badge mono">
-                      01 · {programmingSkills.length} Keahlian
-                    </span>
-                  </div>
-
-                  <AnimatedList
-                    items={programmingSkills}
-                    renderItem={renderSkillRow}
-                    animation="pop"
-                    animateOnce={false}
-                    stagger={0.04}
-                    theme={themeMode}
-                    accentColor={isDark ? "#3b82f6" : "#2563eb"}
-                    width="100%"
-                    maxHeight={isMobile ? 350 : 430}
-                    radius={14}
-                    gap={10}
-                    showGradients={true}
-                    fadeSize={44}
-                  />
-
-                  <div className="skills-col-hint mono mu">
-                    <span>
-                      Arahkan kursor, gulir, atau gunakan tombol panah ↑↓
-                    </span>
-                    <span aria-hidden="true">↕</span>
-                  </div>
-                </div>
-
-                <div
-                  className="skills-col"
-                  data-aos="fade-left"
-                  data-aos-delay="180"
-                >
-                  <div className="skills-col-header">
-                    <h3>Administrasi Perkantoran</h3>
-                    <span className="skills-col-badge mono">
-                      02 · {officeSkills.length} Keahlian
-                    </span>
-                  </div>
-
-                  <AnimatedList
-                    items={officeSkills}
-                    renderItem={renderSkillRow}
-                    animation="pop"
-                    animateOnce={false}
-                    stagger={0.04}
-                    theme={themeMode}
-                    accentColor={isDark ? "#3b82f6" : "#2563eb"}
-                    width="100%"
-                    maxHeight={isMobile ? 350 : 430}
-                    radius={14}
-                    gap={10}
-                    showGradients={true}
-                    fadeSize={44}
-                  />
-
-                  <div className="skills-col-hint mono mu">
-                    <span>
-                      Arahkan kursor, gulir, atau gunakan tombol panah ↑↓
-                    </span>
-                    <span aria-hidden="true">↕</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <div className="story-bridge" aria-hidden="true">
-            <span className="story-bridge-line" />
-          </div>
-
-          {/* CHAPTER 03: CERTIFICATES */}
-          <section
-            className="s alt story-chapter"
-            id="certificates"
-            style={{ overflow: "visible" }}
-          >
-            <div className="w" style={{ overflow: "visible" }}>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "flex-end",
-                  justifyContent: "space-between",
-                  gap: isMobile ? 10 : 16,
-                  marginBottom: isMobile ? 20 : 28,
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <span className="story-eyebrow mono" data-aos="fade-up">
-                    Bab 03 · Pencapaian
-                  </span>
-                  <h2
-                    data-aos="fade-up"
-                    data-aos-delay="60"
-                    style={{ fontSize: isMobile ? 22 : undefined, margin: 0 }}
-                  >
-                    Sertifikat &amp; Pelatihan
-                  </h2>
-                  <span
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="100"
-                    style={{
-                      display: "block",
-                      fontSize: isMobile ? 10.5 : 13,
-                      marginTop: 6,
-                    }}
-                  >
-                    Klik folder untuk melihat sertifikat
-                  </span>
-                </div>
+        {/* =======================================================
+            CERTIFICATES SECTION
+           ======================================================= */}
+        <section className="s sec-certs story-chapter" id="certificates">
+          <div className="w">
+            <div className="sec-header-center" data-aos="fade-up">
+              <span className="sec-kicker-pill">Sertifikasi</span>
+              <h2>
+                Sertifikasi dan{" "}
+                <span className="h2-lime">Pengembangan Kompetensi</span>
+              </h2>
+              <p className="mu">
+                Kumpulan sertifikat pelatihan dan uji kompetensi yang menjadi
+                bagian dari perjalanan pendidikan serta pengembangan kemampuan
+                profesional saya.
+              </p>
+              <div className="sec-header-action">
                 <a
                   className="btn sm"
                   href="#/certificates"
                   aria-label="Lihat semua sertifikat"
-                  data-aos="fade-left"
-                  data-aos-delay="120"
-                  style={{
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                    padding: isMobile ? "7px 10px" : undefined,
-                    fontSize: isMobile ? 11 : undefined,
-                  }}
                 >
-                  <span>Semua ({certificates.length})</span>
-                  <span
-                    className="ms"
-                    style={{ fontSize: isMobile ? 13 : 15 }}
-                    aria-hidden="true"
-                  >
-                    arrow_forward
-                  </span>
+                  <span>Lihat Semua</span>
                 </a>
               </div>
-
-              {certificates.length === 0 ? (
-                <p className="mu" data-aos="fade-up">
-                  Belum ada sertifikat yang ditambahkan.
-                </p>
-              ) : (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: isMobile ? 18 : 26,
-                    width: "100%",
-                    overflow: "visible",
-                  }}
-                >
-                  <div
-                    className="cert-folder-stage"
-                    data-aos="zoom-in"
-                    data-aos-delay="140"
-                    style={{
-                      width: "100%",
-                      paddingTop: isMobile ? 36 : 52,
-                      paddingBottom: 4,
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: isMobile ? 12 : 18,
-                      overflow: "visible",
-                      position: "relative",
-                      zIndex: 3,
-                    }}
-                  >
-                    <div
-                      style={{
-                        transform: isMobile ? "scale(0.82)" : "scale(1.05)",
-                        transformOrigin: "center center",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        overflow: "visible",
-                      }}
-                    >
-                      <Folder
-                        label="Certificates"
-                        mode="flap"
-                        variant="solid"
-                        layout="spread"
-                        color={isDark ? "#2563eb" : "#3b82f6"}
-                        paperColor={isDark ? "#1e2230" : "#ffffff"}
-                        frost={0}
-                        size={1.2}
-                        theme={themeMode}
-                        items={folderCertItems}
-                        onItemClick={(item) => {
-                          if (item?.id)
-                            window.location.hash = `#/certificates/${item.id}`;
-                        }}
-                      />
-                    </div>
-                    <p
-                      className="mono mu"
-                      style={{
-                        margin: 0,
-                        fontSize: isMobile ? 11 : 12.5,
-                        textAlign: "center",
-                      }}
-                    >
-                      Klik folder untuk melihat isi
-                    </p>
-                  </div>
-
-                  <div className="cert-horizontal-row">
-                    {certificates.map((cert, i) => (
-                      <a
-                        key={cert.id}
-                        href={`#/certificates/${cert.id}`}
-                        aria-label={`Detail sertifikat ${cert.title}`}
-                        className="c cert-horizontal-card"
-                        data-aos="fade-up"
-                        data-aos-delay={Math.min(120 + i * 50, 300)}
-                      >
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <span
-                            className="mono"
-                            style={{
-                              display: "block",
-                              color: "var(--ac)",
-                              fontSize: isMobile ? 10.5 : 12,
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                          >
-                            {String(i + 1).padStart(2, "0")} · {cert.issuer}
-                          </span>
-                          <h4
-                            style={{
-                              fontSize: isMobile ? 15 : 18,
-                              margin: "4px 0",
-                              lineHeight: 1.3,
-                            }}
-                          >
-                            {cert.title}
-                          </h4>
-                          {cert.issued_date && (
-                            <p
-                              className="mu"
-                              style={{
-                                margin: 0,
-                                fontSize: isMobile ? 11.5 : 13.5,
-                              }}
-                            >
-                              Diterbitkan {cert.issued_date}
-                            </p>
-                          )}
-                        </div>
-                        <span
-                          className="ms"
-                          aria-hidden="true"
-                          style={{
-                            color: "var(--ac)",
-                            flexShrink: 0,
-                            fontSize: isMobile ? 17 : 20,
-                          }}
-                        >
-                          arrow_outward
-                        </span>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
-          </section>
 
-          <div className="story-bridge" aria-hidden="true">
-            <span className="story-bridge-line" />
+            {concaveCertItems.length === 0 ? (
+              <p className="mu" style={{ textAlign: "center" }}>
+                Belum ada data sertifikat yang ditampilkan.
+              </p>
+            ) : (
+              <ConcaveCarousel
+                items={concaveCertItems}
+                isMobile={isMobile}
+                onItemClick={(item) => {
+                  if (item?.id) {
+                    window.location.hash = `#/certificates/${item.id}`;
+                  }
+                }}
+              />
+            )}
           </div>
+        </section>
 
-          {/* CHAPTER 04: PROJECTS */}
-          <section
-            className="s story-chapter"
-            id="projects"
-            ref={projectsSectionRef}
-          >
-            <div className="w">
-              <div className="sh">
-                <div>
-                  <span className="story-eyebrow mono" data-aos="fade-up">
-                    Bab 04 · Karya Terpilih
-                  </span>
-                  <h2 data-aos="fade-up" data-aos-delay="60">
-                    Proyek Pilihan
-                  </h2>
-                  <span
-                    className="mono mu"
-                    data-aos="fade-up"
-                    data-aos-delay="100"
-                  >
-                    Scroll ke bawah untuk menggeser kartu &amp; deskripsi proyek
-                  </span>
-                </div>
+        {/* =======================================================
+            PROJECTS SECTION
+           ======================================================= */}
+        <section className="s sec-projects story-chapter" id="projects">
+          <div className="w">
+            <div className="sec-header-center" data-aos="fade-up">
+              <span className="sec-kicker-pill">Portofolio</span>
+              <h2>
+                Proyek dan <span className="h2-lime">Karya</span>
+              </h2>
+              <p className="mu">
+                Beberapa proyek yang pernah saya kerjakan sebagai bentuk
+                penerapan pengetahuan dan keterampilan dalam bidang teknologi
+                informasi, pengembangan sistem, serta pemecahan kebutuhan
+                operasional.
+              </p>
+              <div className="sec-header-action">
                 <a
                   className="btn sm"
                   href="#/projects"
                   aria-label="Lihat semua proyek"
-                  data-aos="fade-left"
-                  data-aos-delay="120"
                 >
-                  <span>Semua proyek ({projects.length})</span>
+                  <span>Semua Proyek</span>
+                </a>
+              </div>
+            </div>
+
+            {projectsLoading ? (
+              <p className="mu mono" style={{ textAlign: "center" }}>
+                Memuat daftar proyek dan karya...
+              </p>
+            ) : projectCards.length === 0 ? (
+              <p className="mu" style={{ textAlign: "center" }}>
+                Belum ada proyek yang ditampilkan.
+              </p>
+            ) : (
+              <div className="projects-bento-grid">
+                {projectCards.map((proj, idx) => (
+                  <a
+                    key={proj.id}
+                    href={`#/projects/${proj.id}`}
+                    aria-label={`Buka detail ${proj.title}`}
+                    className="project-pro-card"
+                    data-aos="fade-up"
+                    data-aos-delay={Math.min(80 + idx * 55, 280)}
+                  >
+                    <div className="project-pro-media">
+                      <span className="project-corner-badge">
+                        {proj.category}
+                      </span>
+
+                      {proj.image ? (
+                        <img
+                          src={proj.image}
+                          alt={proj.alt}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="project-pro-fallback">
+                          <span
+                            className="ms"
+                            style={{
+                              fontSize: 32,
+                              color: "var(--lime)",
+                              marginBottom: 8,
+                            }}
+                            aria-hidden="true"
+                          >
+                            deployed_code
+                          </span>
+                          <span
+                            className="mono"
+                            style={{ fontSize: 11.5, color: "#cbd5e1" }}
+                          >
+                            PRATINJAU PROYEK
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="project-pro-body">
+                      <div>
+                        <div
+                          className="project-pro-meta-row"
+                          style={{ marginBottom: 14 }}
+                        >
+                          <span className="project-pro-stack-label">
+                            <span
+                              className="project-pro-stack-icon"
+                              aria-hidden="true"
+                            >
+                              <span className="ms" style={{ fontSize: 14 }}>
+                                terminal
+                              </span>
+                            </span>
+                            <span
+                              style={{
+                                whiteSpace: "nowrap",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                              }}
+                            >
+                              {proj.primaryTech}
+                            </span>
+                          </span>
+                          <span className="project-pro-pill">PORTOFOLIO</span>
+                        </div>
+
+                        <h3 className="project-pro-title">{proj.title}</h3>
+                        <p className="project-pro-desc">{proj.description}</p>
+
+                        <div className="project-pro-tags">
+                          {proj.tags.slice(0, 3).map((tag) => (
+                            <span key={tag} className="project-pro-tag">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="project-pro-footer">
+                        <div className="project-pro-status-row">
+                          <span className="mu">Lihat Detail Proyek</span>
+                          <span
+                            style={{
+                              color: "var(--lime)",
+                              fontWeight: 500,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                            }}
+                          >
+                            Buka
+                            <span
+                              className="ms"
+                              style={{ fontSize: 15 }}
+                              aria-hidden="true"
+                            >
+                              arrow_outward
+                            </span>
+                          </span>
+                        </div>
+                        <div className="project-pro-bar" aria-hidden="true">
+                          <span />
+                        </div>
+                      </div>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* =======================================================
+            EXPERIENCE SECTION
+           ======================================================= */}
+        <section className="s sec-experience story-chapter" id="experience">
+          <div className="w">
+            <div className="sec-header-center" data-aos="fade-up">
+              <span className="sec-kicker-pill">Riwayat</span>
+              <h2>
+                Pendidikan dan <span className="h2-lime">Pengalaman</span>
+              </h2>
+              <p className="mu">
+                Perjalanan pendidikan dan pengalaman yang membentuk kemampuan
+                serta pemahaman saya dalam bidang teknologi informasi dan
+                pekerjaan profesional.
+              </p>
+            </div>
+
+            <div className="exp-cards-grid">
+              {EXPERIENCE.map((item, idx) => (
+                <article
+                  className="exp-pro-card"
+                  key={item.role}
+                  data-aos="fade-up"
+                  data-aos-delay={Math.min(80 + idx * 60, 260)}
+                >
+                  <div>
+                    <div className="exp-pro-top">
+                      <span className="exp-pro-period mono">{item.period}</span>
+                      <span
+                        className="ms"
+                        style={{ fontSize: 18, color: "var(--lime)" }}
+                        aria-hidden="true"
+                      >
+                        verified
+                      </span>
+                    </div>
+
+                    <p className="exp-pro-place mono">{item.place}</p>
+                    <h3 className="exp-pro-role">{item.role}</h3>
+                    <p className="exp-pro-desc">{item.desc}</p>
+                  </div>
+
+                  <div className="exp-pro-footer">
+                    <div className="exp-pro-bar" aria-hidden="true">
+                      <span />
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* =======================================================
+            CONTACT SECTION
+           ======================================================= */}
+        <section className="s sec-contact story-chapter" id="contact">
+          <div className="w">
+            <div className="sec-header-center" data-aos="fade-up">
+              <span className="sec-kicker-pill">Kontak</span>
+              <h2>
+                Mari <span className="h2-lime">Terhubung</span>
+              </h2>
+              <p className="mu">
+                Terima kasih telah mengunjungi portofolio saya. Saya terbuka
+                untuk kesempatan kerja, pengalaman profesional, serta kolaborasi
+                yang dapat memberikan ruang untuk berkembang dan berkontribusi.
+                Silakan hubungi saya melalui kontak berikut.
+              </p>
+            </div>
+
+            <div
+              className="contact-strip"
+              data-aos="fade-up"
+              data-aos-delay="140"
+            >
+              <div className="contact-cell">
+                <div>
+                  <span className="mono mu" style={{ fontSize: 12 }}>
+                    EMAIL
+                  </span>
+                  <p
+                    style={{
+                      fontWeight: 500,
+                      margin: "8px 0 0",
+                      fontSize: 14.5,
+                      color: "#ffffff",
+                    }}
+                  >
+                    setiantoahamad02@gmail.com
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn sm"
+                  aria-label="Salin alamat email"
+                  onClick={copyEmail}
+                  style={{ alignSelf: "flex-start" }}
+                >
                   <span
                     className="ms"
                     style={{ fontSize: 15 }}
                     aria-hidden="true"
                   >
-                    arrow_forward
+                    content_copy
                   </span>
-                </a>
+                  <span>{copied ? "Tersalin" : "Salin Email"}</span>
+                </button>
               </div>
 
-              {projectsLoading ? (
-                <p className="mu mono">Memuat daftar proyek...</p>
-              ) : projectSlides.length === 0 ? (
-                <p className="mu">Belum ada project yang ditambahkan.</p>
-              ) : (
-                <>
-                  <div style={{ height: 500, position: "relative" }}>
-                    <DepthCarousel
-                      items={depthCarouselItems}
-                      cardWidth={isMobile ? 260 : 300}
-                      cardHeight={isMobile ? 340 : 380}
-                      depth={220}
-                      spread={90}
-                      tilt={22}
-                      tiltDirection="right"
-                      perspective={1400}
-                      visibleCards={4}
-                      falloff={0.2}
-                      blur={6}
-                      autoplay={false}
-                      loop={true}
-                      scrollIndex={scrollSlideIdx}
-                      onChange={(idx) => setCarouselIdx(idx)}
-                      onItemOpen={(_item, idx) => {
-                        const target = projectSlides[idx];
-                        if (target?.id) {
-                          window.location.hash = `#/projects/${target.id}`;
-                        }
-                      }}
-                    />
-                  </div>
-
-                  {/* Area deskripsi di bawah yang otomatis bergeser mengikuti slide aktif */}
-                  <div
-                    ref={descViewportRef}
-                    style={{
-                      marginTop: 22,
-                      width: "100%",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "row",
-                        width: `${projectSlides.length * 100}%`,
-                        transform: `translate3d(-${safeIdx * descViewportWidth}px, 0, 0)`,
-                        transition:
-                          "transform 550ms cubic-bezier(0.22, 1, 0.36, 1)",
-                        willChange: "transform",
-                      }}
-                    >
-                      {projectSlides.map((proj, i) => (
-                        <div
-                          key={proj.id ?? i}
-                          style={{
-                            width: descViewportWidth
-                              ? `${descViewportWidth}px`
-                              : `${100 / projectSlides.length}%`,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <div
-                            className="c"
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              flexWrap: "wrap",
-                              gap: 16,
-                            }}
-                          >
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <span
-                                className="mono"
-                                style={{ fontSize: 12, color: "var(--ac)" }}
-                              >
-                                {String(i + 1).padStart(2, "0")} /{" "}
-                                {String(projectSlides.length).padStart(2, "0")}{" "}
-                                · {proj.stack}
-                              </span>
-                              <h3 style={{ fontSize: 20, margin: "6px 0" }}>
-                                {proj.title}
-                              </h3>
-                              <p
-                                className="mu"
-                                style={{ margin: 0, fontSize: 14 }}
-                              >
-                                {proj.description}
-                              </p>
-                            </div>
-                            <a
-                              className="btn sm p"
-                              href={`#/projects/${proj.id}`}
-                              aria-label={`Detail proyek ${proj.title}`}
-                            >
-                              <span>Detail Proyek</span>
-                              <span
-                                className="ms"
-                                style={{ fontSize: 15 }}
-                                aria-hidden="true"
-                              >
-                                arrow_outward
-                              </span>
-                            </a>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
-
-          <div className="story-bridge" aria-hidden="true">
-            <span className="story-bridge-line" />
-          </div>
-
-          {/* CHAPTER 05: EXPERIENCE */}
-          <section className="s alt story-chapter" id="experience">
-            <div className="w">
-              <div className="sh">
+              <div className="contact-cell">
                 <div>
-                  <span className="story-eyebrow mono" data-aos="fade-up">
-                    Bab 05 · Perjalanan
+                  <span className="mono mu" style={{ fontSize: 12 }}>
+                    WHATSAPP
                   </span>
-                  <h2 data-aos="fade-up" data-aos-delay="60">
-                    Pendidikan &amp; Pengalaman
-                  </h2>
-                </div>
-                <span
-                  className="mono mu"
-                  data-aos="fade-up"
-                  data-aos-delay="100"
-                >
-                  Riwayat Pendidikan dan Pengalaman
-                </span>
-              </div>
-              <div className="tl">
-                {EXPERIENCE.map((item, idx) => (
-                  <div
-                    className="c"
-                    key={item.period}
-                    data-aos={idx % 2 === 0 ? "fade-right" : "fade-left"}
-                    data-aos-delay={100 + idx * 70}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        flexWrap: "wrap",
-                        gap: 8,
-                      }}
-                    >
-                      <span className="mono" style={{ color: "var(--ac)" }}>
-                        {item.period}
-                      </span>
-                      <span className="mono mu">{item.place}</span>
-                    </div>
-                    <h4 style={{ fontSize: 20, margin: "8px 0" }}>
-                      {item.role}
-                    </h4>
-                    <p className="mu" style={{ margin: 0, fontSize: 14.5 }}>
-                      {item.desc}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <div className="story-bridge" aria-hidden="true">
-            <span className="story-bridge-line" />
-          </div>
-
-          {/* CHAPTER 06: CONTACT */}
-          <section
-            className="s story-chapter"
-            id="contact"
-            style={{ textAlign: "center" }}
-          >
-            <div className="w">
-              <span
-                className="story-eyebrow mono"
-                data-aos="fade-up"
-                style={{ justifyContent: "center" }}
-              >
-                Bab 06 · Mari Terhubung
-              </span>
-              <h2
-                data-aos="fade-up"
-                data-aos-delay="60"
-                style={{
-                  fontSize: "clamp(32px, 5vw, 60px)",
-                  textTransform: "uppercase",
-                }}
-              >
-                <span className="shiny">Mari Terhubung dan Bekerja Sama.</span>
-              </h2>
-              <p
-                className="mu"
-                data-aos="fade-up"
-                data-aos-delay="100"
-                style={{ margin: "18px auto 34px", maxWidth: 480 }}
-              >
-                Saya terbuka terhadap kesempatan kerja di bidang Staff IT maupun
-                administrasi. Silakan hubungi saya untuk berdiskusi mengenai
-                peluang dan kebutuhan perusahaan.
-              </p>
-              <div className="g4" style={{ textAlign: "left" }}>
-                <div className="c" data-aos="fade-up" data-aos-delay="120">
-                  <p className="mono mu">Email</p>
                   <p
                     style={{
-                      font: '500 15.5px "Space Grotesk"',
-                      margin: "8px 0 14px",
-                    }}
-                  >
-                    setiantoahamad02@gmail.com
-                  </p>
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-label="Salin alamat email"
-                    onClick={copyEmail}
-                  >
-                    <span
-                      className="ms"
-                      style={{ fontSize: 15 }}
-                      aria-hidden="true"
-                    >
-                      content_copy
-                    </span>
-                    <span>{copied ? "Tersalin" : "Salin email"}</span>
-                  </button>
-                </div>
-                <div className="c" data-aos="fade-up" data-aos-delay="160">
-                  <p className="mono mu">WhatsApp</p>
-                  <p
-                    style={{
-                      font: '500 15.5px "Space Grotesk"',
-                      margin: "8px 0 14px",
+                      fontWeight: 500,
+                      margin: "8px 0 0",
+                      fontSize: 14.5,
+                      color: "#ffffff",
                     }}
                   >
                     0856-4063-6177
                   </p>
-                  <a
-                    className="btn"
-                    aria-label="Hubungi lewat WhatsApp"
-                    href="https://wa.me/6285640636177"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span
-                      className="ms"
-                      style={{ fontSize: 15 }}
-                      aria-hidden="true"
-                    >
-                      chat
-                    </span>
-                    <span>Hubungi saya</span>
-                  </a>
                 </div>
                 <a
-                  className="c"
-                  aria-label="Profil LinkedIn Ahmad Duwi Setianto"
-                  data-aos="fade-up"
-                  data-aos-delay="200"
-                  href="https://www.linkedin.com/in/ahmad-duwi-setianto-47970228b/"
+                  className="btn sm p"
+                  aria-label="Hubungi lewat WhatsApp"
+                  href="https://wa.me/6285640636177"
                   target="_blank"
                   rel="noopener noreferrer"
+                  style={{ alignSelf: "flex-start" }}
                 >
-                  <p className="mono mu">LinkedIn</p>
+                  <span
+                    className="ms"
+                    style={{ fontSize: 15 }}
+                    aria-hidden="true"
+                  >
+                    chat
+                  </span>
+                  <span>Chat WhatsApp</span>
+                </a>
+              </div>
+
+              <a
+                className="contact-cell"
+                aria-label="Profil LinkedIn Ahmad Duwi Setianto"
+                href="https://www.linkedin.com/in/ahmad-duwi-setianto-47970228b/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <div>
+                  <span className="mono mu" style={{ fontSize: 12 }}>
+                    LINKEDIN
+                  </span>
                   <p
                     style={{
-                      font: '500 15.5px "Space Grotesk"',
+                      fontWeight: 500,
                       margin: "8px 0 0",
+                      fontSize: 14.5,
+                      color: "#ffffff",
                     }}
                   >
                     /in/ahmad-duwi-setianto
                   </p>
-                </a>
-                <a
-                  className="c"
-                  aria-label="Profil GitHub Ahmad Duwi Setianto"
-                  data-aos="fade-up"
-                  data-aos-delay="240"
-                  href="https://github.com/AhmadDuwiSetianto"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                </div>
+                <span
+                  className="mono"
+                  style={{ fontSize: 12, color: "var(--ac)" }}
                 >
-                  <p className="mono mu">GitHub</p>
+                  Buka Profil ↗
+                </span>
+              </a>
+
+              <a
+                className="contact-cell"
+                aria-label="Profil GitHub Ahmad Duwi Setianto"
+                href="https://github.com/AhmadDuwiSetianto"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <div>
+                  <span className="mono mu" style={{ fontSize: 12 }}>
+                    GITHUB
+                  </span>
                   <p
                     style={{
-                      font: '500 15.5px "Space Grotesk"',
+                      fontWeight: 500,
                       margin: "8px 0 0",
+                      fontSize: 14.5,
+                      color: "#ffffff",
                     }}
                   >
-                    @ahmadduwi
+                    @AhmadDuwiSetianto
                   </p>
-                </a>
-              </div>
+                </div>
+                <span
+                  className="mono"
+                  style={{ fontSize: 12, color: "var(--ac)" }}
+                >
+                  Lihat Repositori
+                </span>
+              </a>
             </div>
-          </section>
-        </main>
+          </div>
+        </section>
+      </main>
 
-        {/* FOOTER */}
-        <footer className="mono" data-aos="fade-up" data-aos-delay="60">
-          <span>© 2026 Ahmad Duwi Setianto</span>
-          <a href="#/admin" aria-label="Masuk ke Panel Admin">
-            Panel Admin
-          </a>
-          <a
-            href="#/"
-            aria-label="Kembali ke bagian atas halaman"
-            onClick={(e) => handleSmoothAnchor(e, "#/", 750)}
-          >
-            Kembali ke atas ↑
-          </a>
-        </footer>
-      </div>
+      {/* =======================================================
+          FOOTER
+         ======================================================= */}
+      <footer
+        className="mono footer-isolated"
+        data-aos="fade-up"
+        data-aos-delay="60"
+      >
+        <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
+        <a href="#/admin" aria-label="Masuk ke Panel Admin">
+          Panel Admin
+        </a>
+        <a
+          href="#/"
+          aria-label="Kembali ke bagian atas halaman"
+          onClick={(e) => handleSmoothAnchor(e, "#/", 1.1)}
+        >
+          Kembali ke Atas ↑
+        </a>
+      </footer>
     </>
   );
 }

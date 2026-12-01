@@ -2,17 +2,24 @@ import { useEffect, useState } from "react";
 import api from "../api";
 import Navbar from "../components/Navbar";
 import SmokeCursor from "../components/SmokeCursor";
+import "../electric-cloud-theme.css";
 
 export default function ProjectDetail({ id, currentRoute }) {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "instant" });
     setLoading(true);
     api
       .get(`/projects/${id}`)
-      .then((res) => setProject(res.data.data))
+      .then((res) => {
+        const data = res.data?.data ?? res.data ?? null;
+        setProject(data);
+        if (data?.title) {
+          document.title = `${data.title} — Ahmad Duwi Setianto`;
+        }
+      })
       .catch(() => setProject(null))
       .finally(() => setLoading(false));
   }, [id]);
@@ -22,99 +29,170 @@ export default function ProjectDetail({ id, currentRoute }) {
       <SmokeCursor />
       <Navbar currentRoute={currentRoute} />
 
-      <section className="s" style={{ minHeight: "100svh", paddingTop: 110, borderTop: "none" }}>
-        <div className="w" style={{ maxWidth: 880 }}>
-          <div style={{ display: "flex", gap: 10, marginBottom: 28, flexWrap: "wrap" }}>
-            <a href="#/projects" className="btn sm">
-              <span className="ms" style={{ fontSize: 16 }}>arrow_back</span>
-              Semua Project
-            </a>
-            <a href="#/" className="btn sm">
-              Home
-            </a>
-          </div>
-
-          {loading ? (
-            <p className="mono mu">Memuat detail project...</p>
-          ) : !project ? (
-            <div className="c">
-              <h3>Project tidak ditemukan.</h3>
+      <main className="story-flow">
+        <section className="s subpage-shell" aria-label="Detail Proyek">
+          <div className="w" style={{ maxWidth: 880 }}>
+            <div className="subpage-topbar">
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <a href="#/projects" className="btn sm">
+                  <span
+                    className="ms"
+                    style={{ fontSize: 16 }}
+                    aria-hidden="true"
+                  >
+                    arrow_back
+                  </span>
+                  <span>Semua Proyek</span>
+                </a>
+                <a href="#/" className="btn sm">
+                  <span>Beranda</span>
+                </a>
+              </div>
             </div>
-          ) : (
-            <article className="c" style={{ padding: "clamp(24px, 4vw, 40px)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                <span className="ms" style={{ color: "var(--ac)" }}>{project.icon}</span>
-                <span className="mono mu">PROJECT CASE STUDY</span>
-              </div>
 
-              <h1 style={{ fontSize: "clamp(28px, 4.2vw, 46px)", textTransform: "none", marginBottom: 16 }}>
-                {project.title}
-              </h1>
-
-              <p className="mu" style={{ fontSize: 16.5, marginBottom: 24 }}>
-                {project.summary}
+            {loading ? (
+              <p className="mono mu" style={{ textAlign: "center" }}>
+                Memuat detail proyek...
               </p>
-
-              {project.image_url ? (
-                <img
-                  src={project.image_url}
-                  alt={project.title}
-                  style={{
-                    width: "100%",
-                    maxHeight: 460,
-                    objectFit: "cover",
-                    borderRadius: 12,
-                    border: "1px solid var(--bd)",
-                    marginBottom: 28,
-                  }}
-                />
-              ) : (
-                <div className="pv" style={{ marginBottom: 28, maxHeight: 320 }}>
-                  <span className="ms" style={{ fontSize: 84 }}>{project.icon}</span>
+            ) : !project ? (
+              <div style={{ textAlign: "center" }}>
+                <span className="sec-kicker-pill">Portofolio</span>
+                <h2>
+                  Proyek <span className="h2-lime">Tidak Ditemukan</span>
+                </h2>
+              </div>
+            ) : (
+              <div>
+                <div style={{ marginBottom: 14 }}>
+                  <span className="sec-kicker-pill">
+                    {project.category || "Proyek & Karya"}
+                  </span>
+                  <h1 className="detail-title">{project.title}</h1>
+                  {project.summary && (
+                    <p
+                      className="mu"
+                      style={{
+                        fontSize: 16,
+                        lineHeight: 1.7,
+                        marginBottom: 22,
+                      }}
+                    >
+                      {project.summary}
+                    </p>
+                  )}
                 </div>
-              )}
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 28 }}>
-                {project.live_url && (
-                  <a href={project.live_url} target="_blank" rel="noopener noreferrer" className="btn p">
-                    Live Demo
-                    <span className="ms" style={{ fontSize: 16 }}>open_in_new</span>
-                  </a>
+                {project.image_url ? (
+                  <img
+                    src={project.image_url}
+                    alt={project.title}
+                    className="detail-media-frame"
+                  />
+                ) : (
+                  <div
+                    className="project-pro-fallback"
+                    style={{
+                      height: 260,
+                      borderRadius: 16,
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      marginBottom: 24,
+                    }}
+                  >
+                    <span
+                      className="ms"
+                      style={{ fontSize: 64, color: "var(--lime)" }}
+                      aria-hidden="true"
+                    >
+                      {project.icon || "deployed_code"}
+                    </span>
+                  </div>
                 )}
-                {project.repo_url && (
-                  <a href={project.repo_url} target="_blank" rel="noopener noreferrer" className="btn">
-                    Source Code
-                    <span className="ms" style={{ fontSize: 16 }}>code</span>
-                  </a>
+
+                {(project.live_url || project.repo_url) && (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 10,
+                      marginBottom: 24,
+                    }}
+                  >
+                    {project.live_url && (
+                      <a
+                        href={project.live_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn p"
+                      >
+                        <span>Live Demo</span>
+                        <span
+                          className="ms"
+                          style={{ fontSize: 16 }}
+                          aria-hidden="true"
+                        >
+                          open_in_new
+                        </span>
+                      </a>
+                    )}
+                    {project.repo_url && (
+                      <a
+                        href={project.repo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn"
+                      >
+                        <span>Source Code</span>
+                        <span
+                          className="ms"
+                          style={{ fontSize: 16 }}
+                          aria-hidden="true"
+                        >
+                          code
+                        </span>
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {project.description && (
+                  <div className="detail-section-block">
+                    <p
+                      className="mono"
+                      style={{ color: "var(--lime)", marginBottom: 10 }}
+                    >
+                      RINGKASAN &amp; IMPLEMENTASI
+                    </p>
+                    <div className="detail-prose">{project.description}</div>
+                  </div>
+                )}
+
+                {Array.isArray(project.tags) && project.tags.length > 0 && (
+                  <div className="detail-section-block">
+                    <p
+                      className="mono"
+                      style={{ color: "var(--lime)", marginBottom: 10 }}
+                    >
+                      TEKNOLOGI
+                    </p>
+                    <div className="project-pro-tags">
+                      {project.tags.map((t) => (
+                        <span className="project-pro-tag" key={t}>
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
+            )}
+          </div>
+        </section>
+      </main>
 
-              {project.description && (
-                <div style={{ borderTop: "1px solid var(--bd)", paddingTop: 24, marginBottom: 24 }}>
-                  <p className="mono mu" style={{ marginBottom: 10 }}>OVERVIEW &amp; ARCHITECTURE</p>
-                  <div style={{ whiteSpace: "pre-line", lineHeight: 1.75 }}>
-                    {project.description}
-                  </div>
-                </div>
-              )}
-
-              {Array.isArray(project.tags) && project.tags.length > 0 && (
-                <div style={{ borderTop: "1px solid var(--bd)", paddingTop: 20 }}>
-                  <p className="mono mu" style={{ marginBottom: 6 }}>TECH STACK</p>
-                  {project.tags.map((t) => (
-                    <span className="tag mono" key={t}>{t}</span>
-                  ))}
-                </div>
-              )}
-            </article>
-          )}
-        </div>
-      </section>
-
-      <footer className="mono">
-        <span>© 2026 Ahmad Duwi Setianto</span>
-        <a href="#/admin">Admin Panel</a>
-        <a href="#/projects">Semua Project</a>
+      <footer className="mono footer-isolated">
+        <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
+        <a href="#/admin">Panel Admin</a>
+        <a href="#/projects">Semua Proyek</a>
       </footer>
     </>
   );

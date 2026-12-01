@@ -1,14 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import JellyRadio from "./JellyRadio";
 
 export const NAV_ITEMS = [
-  { href: "#hero", label: "Home", type: "section" },
-  { href: "#about", label: "About", type: "section" },
-  { href: "#skills", label: "Skills", type: "section" },
-  { href: "#/certificates", label: "Certificates", type: "route" },
-  { href: "#/projects", label: "Projects", type: "route" },
-  { href: "#experience", label: "Experience", type: "section" },
-  { href: "#contact", label: "Contact", type: "section" },
+  { href: "#hero", label: "Beranda", type: "section" },
+  { href: "#about", label: "Profil", type: "section" },
+  { href: "#skills", label: "Keahlian", type: "section" },
+  { href: "#/certificates", sectionId: "#certificates", label: "Sertifikat", type: "route" },
+  { href: "#/projects", sectionId: "#projects", label: "Proyek", type: "route" },
+  { href: "#experience", label: "Riwayat", type: "section" },
+  { href: "#contact", label: "Kontak", type: "section" },
 ];
+
+const getInitialDark = () => {
+  if (typeof document === "undefined") return false;
+  const attr = document.documentElement.dataset.theme;
+  if (attr) return attr === "dark";
+  return (localStorage.getItem("theme") || "light") === "dark";
+};
 
 export default function Navbar({
   currentRoute = "#/",
@@ -16,19 +24,28 @@ export default function Navbar({
   onThemeChange,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(getInitialDark);
+  const [lockedTarget, setLockedTarget] = useState(null);
+  const unlockTimerRef = useRef(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("theme");
-    const dark =
-      (saved ||
-        (window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light")) === "dark";
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    setIsDark(dark);
-    onThemeChange?.(dark ? "dark" : "light");
+    const themeStr = isDark ? "dark" : "light";
+    document.documentElement.dataset.theme = themeStr;
+    onThemeChange?.(themeStr);
   }, []);
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth > 900 && menuOpen) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+    };
+  }, [menuOpen]);
 
   const toggleTheme = () => {
     const next = isDark ? "light" : "dark";
@@ -38,85 +55,153 @@ export default function Navbar({
     onThemeChange?.(next);
   };
 
+  const scrollToSection = (targetId) => {
+    if (targetId === "#hero") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const el = document.querySelector(targetId);
+    if (el) {
+      const top = el.getBoundingClientRect().top + window.scrollY - 24;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }
+  };
+
   const navigateItem = (item) => {
     setMenuOpen(false);
     if (!item) return;
 
     if (item.type === "route") {
+      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+      setLockedTarget(null);
       window.location.hash = item.href;
       return;
     }
 
     const targetId = item.href;
+
+    // Kunci tujuan sementara agar tab tidak berpindah berurutan saat melewati section lain
+    setLockedTarget(targetId);
+    if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+    unlockTimerRef.current = setTimeout(() => {
+      setLockedTarget(null);
+    }, 1250);
+
     if (window.location.hash.startsWith("#/") && window.location.hash !== "#/") {
       window.location.hash = "#/";
-      setTimeout(() => {
-        document.querySelector(targetId)?.scrollIntoView({ behavior: "smooth" });
-      }, 120);
+      setTimeout(() => scrollToSection(targetId), 120);
     } else {
-      document.querySelector(targetId)?.scrollIntoView({ behavior: "smooth" });
+      scrollToSection(targetId);
     }
   };
 
   const getCurrentValue = () => {
+    // 1. Jika sedang membuka halaman rute terpisah
     if (currentRoute.startsWith("#/certificates")) return "#/certificates";
     if (currentRoute.startsWith("#/projects")) return "#/projects";
+
+    // 2. Jika sedang dalam proses lompat klik menu
+    if (lockedTarget) return lockedTarget;
+
+    // 3. Sinkronisasi posisi scroll pada halaman utama
     if (currentRoute === "" || currentRoute === "#/") {
-      return activeSection === "#hero" ? "#/" : activeSection;
+      if (activeSection === "#certificates") return "#/certificates";
+      if (activeSection === "#projects") return "#/projects";
+      const matched = NAV_ITEMS.find((it) => it.href === activeSection);
+      return matched ? matched.href : "#hero";
     }
-    return "#/";
+
+    return "#hero";
   };
 
   const currentVal = getCurrentValue();
 
+  const jellyItems = NAV_ITEMS.map((item) => ({
+    value: item.href,
+    label: item.label,
+  }));
+
   return (
     <>
       <header>
-        <a className="pill brand-pill header-left" href="#/">
+        <a
+          className="pill brand-pill header-left"
+          href="#/"
+          onClick={(e) => {
+            e.preventDefault();
+            navigateItem(NAV_ITEMS[0]);
+          }}
+        >
           ADS
         </a>
 
-        <nav className="pill header-center" id="desktop-nav">
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className={currentVal === item.href ? "active" : ""}
-              onClick={(e) => {
-                e.preventDefault();
-                navigateItem(item);
-              }}
-            >
-              {item.label}
-            </a>
-          ))}
+        {/* Navigasi Desktop dengan JellyRadio */}
+        <nav
+          className="header-center"
+          id="desktop-nav"
+          aria-label="Navigasi Utama"
+          style={{
+            background: "transparent",
+            border: "none",
+            boxShadow: "none",
+            padding: 0,
+            overflow: "visible",
+          }}
+        >
+          <JellyRadio
+            items={jellyItems}
+            value={currentVal}
+            onChange={(val) => {
+              const found = NAV_ITEMS.find((it) => it.href === val);
+              navigateItem(found);
+            }}
+            chipColor={isDark ? "#131a27" : "#ffffff"}
+            activeColor="#c6f806"
+            textColor={isDark ? "#e2e8f0" : "#0c1017"}
+            activeTextColor="#0c1017"
+            size="md"
+            gap={8}
+            radius={20}
+            swell={0.18}
+            barge={6}
+            shrink={0.05}
+            jelly={1}
+            bounce={0.25}
+            stagger={22}
+            stiffness={580}
+            ariaLabel="Navigasi Desktop"
+          />
         </nav>
 
         <div className="header-right">
           <span className="pill mono" id="av">
             <i className="dot" />
-            Available for work
+            Siap Bekerja
           </span>
           <button
+            type="button"
             className="pill icon-pill"
             id="mb"
-            aria-label="Open menu"
+            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
           >
             <span className="ms">{menuOpen ? "close" : "menu"}</span>
           </button>
           <button
+            type="button"
             className="pill icon-pill"
             id="theme"
-            aria-label="Switch theme"
+            aria-label={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
             onClick={toggleTheme}
           >
-            <span className="ms">contrast</span>
+            <span className="ms">{isDark ? "light_mode" : "dark_mode"}</span>
           </button>
         </div>
       </header>
 
-      <div className={`mp ${menuOpen ? "o" : ""}`}>
+      {/* Navigasi Mobile: Toggle Menu Bawaan */}
+      <div className={`mp ${menuOpen ? "o" : ""}`} aria-hidden={!menuOpen}>
         {NAV_ITEMS.map((item) => (
           <a
             key={item.href}
@@ -132,7 +217,7 @@ export default function Navbar({
         ))}
         <div className="mp-status mono">
           <i className="dot" />
-          Available for work
+          Siap Bekerja
         </div>
       </div>
     </>
