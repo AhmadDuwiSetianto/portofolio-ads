@@ -17,7 +17,8 @@ const resolveAssetUrl = (rawUrl) => {
   if (!rawUrl || typeof rawUrl !== "string") return "";
   const trimmed = rawUrl.trim();
   if (!trimmed) return "";
-  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:"))
+    return trimmed;
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(trimmed)) {
     return trimmed.replace(
       /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i,
@@ -260,17 +261,12 @@ export default function Portfolio({ currentRoute }) {
   const [activeSection, setActiveSection] = useState("#hero");
   const [copied, setTersalin] = useState(false);
 
-  const [themeMode, setThemeMode] = useState(
-    () =>
-      document.documentElement.dataset.theme ||
-      localStorage.getItem("theme") ||
-      "dark",
-  );
+  const [themeMode, setThemeMode] = useState("dark");
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", themeMode);
-    localStorage.setItem("theme", themeMode);
+    document.documentElement.setAttribute("data-theme", "dark");
+    localStorage.setItem("theme", "dark");
   }, [themeMode]);
 
   const { scrollYProgress } = useScroll();
@@ -368,7 +364,9 @@ export default function Portfolio({ currentRoute }) {
         setCertificates(certsRes.value.data?.data || certsRes.value.data || []);
       }
       if (projectsRes.status === "fulfilled") {
-        setProjects(projectsRes.value.data?.data || projectsRes.value.data || []);
+        setProjects(
+          projectsRes.value.data?.data || projectsRes.value.data || [],
+        );
       }
       setProjectsLoading(false);
     });
@@ -406,7 +404,10 @@ export default function Portfolio({ currentRoute }) {
     if (!aosElements.length) return;
 
     aosElements.forEach((el) => {
-      const delay = Math.min(Number(el.getAttribute("data-aos-delay") || 0), 320);
+      const delay = Math.min(
+        Number(el.getAttribute("data-aos-delay") || 0),
+        320,
+      );
       el.style.setProperty("--aos-delay", `${delay}ms`);
     });
 
@@ -531,7 +532,10 @@ export default function Portfolio({ currentRoute }) {
         const tags = Array.isArray(p.tags)
           ? p.tags
           : typeof p.tags === "string"
-            ? p.tags.split(",").map((t) => t.trim()).filter(Boolean)
+            ? p.tags
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean)
             : [];
         const normalizedTags =
           tags.length > 0 ? tags : ["Laravel", "MySQL", "Aplikasi Web"];
@@ -555,6 +559,42 @@ export default function Portfolio({ currentRoute }) {
 
   return (
     <>
+      <style>{`
+        .hero-cta {
+          display: flex !important;
+          flex-direction: row !important;
+          flex-wrap: nowrap !important;
+          align-items: center !important;
+          justify-content: flex-start !important;
+          gap: 12px !important;
+        }
+        .hero-cta .btn {
+          border-radius: 999px !important;
+          width: auto !important;
+          flex: 0 1 auto !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          white-space: nowrap !important;
+        }
+        @media (max-width: 640px) {
+          .hero-cta {
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            gap: 10px !important;
+          }
+          .hero-cta .btn {
+            border-radius: 999px !important;
+            width: auto !important;
+            flex: 0 1 auto !important;
+            padding: 0 16px !important;
+            height: 38px !important;
+            font-size: 12.5px !important;
+            white-space: nowrap !important;
+          }
+        }
+      `}</style>
+
       <SmokeCursor />
 
       <motion.div
@@ -568,21 +608,6 @@ export default function Portfolio({ currentRoute }) {
         activeSection={activeSection}
         onThemeChange={setThemeMode}
       />
-
-      <aside className="story-rail mono" aria-label="Navigasi bagian portofolio">
-        {STORY_CHAPTERS.map((ch) => (
-          <a
-            key={ch.href}
-            href={ch.href}
-            aria-label={ch.label}
-            className={activeSection === ch.href ? "active" : ""}
-            onClick={(e) => handleSmoothAnchor(e, ch.href, 1.1)}
-          >
-            <span className="rail-label">{ch.label}</span>
-            <i className="rail-dot" aria-hidden="true" />
-          </a>
-        ))}
-      </aside>
 
       {/* =======================================================
           HERO SECTION
@@ -624,15 +649,6 @@ export default function Portfolio({ currentRoute }) {
           }}
         >
           <div>
-            <div
-              className="hero-status-chip"
-              data-aos="fade-up"
-              data-aos-delay="20"
-            >
-              <span className="hero-status-dot" aria-hidden="true" />
-              <span>Ahmad Duwi Setianto · Pekalongan</span>
-            </div>
-
             <h1>
               <span
                 data-aos="fade-up"
@@ -658,25 +674,11 @@ export default function Portfolio({ currentRoute }) {
               </span>
             </h1>
 
-            <p
-              className="hero-desc"
-              data-aos="fade-up"
-              data-aos-delay="200"
-            >
+            <p className="hero-desc" data-aos="fade-up" data-aos-delay="200">
               Lulusan S1 Teknologi Informasi dengan pengalaman dalam
               pengembangan aplikasi web, pengelolaan dokumen, pengolahan data,
               dan kegiatan administrasi.
             </p>
-
-            <div
-              className="hero-tags-row"
-              data-aos="fade-up"
-              data-aos-delay="230"
-            >
-              <span className="hero-mini-tag">Teknologi Informasi</span>
-              <span className="hero-mini-tag">Administrasi</span>
-              <span className="hero-mini-tag">Microsoft Office</span>
-            </div>
 
             <div className="hero-cta">
               <a
@@ -722,7 +724,6 @@ export default function Portfolio({ currentRoute }) {
             </div>
 
             <div className="about-split-grid">
-              {/* Kolom Kiri: Gambar Karikatur */}
               <div
                 className="about-character-col"
                 data-aos="fade-right"
@@ -730,7 +731,7 @@ export default function Portfolio({ currentRoute }) {
               >
                 <div className="about-character-glow">
                   <img
-                    src="/images/karikatur-profil.png"
+                    src="/images/karikatur-profil.webp"
                     alt="Ilustrasi Ahmad Duwi Setianto berseragam ITSNU Pekalongan"
                     className="about-character-img"
                     loading="lazy"
@@ -738,15 +739,14 @@ export default function Portfolio({ currentRoute }) {
                 </div>
               </div>
 
-              {/* Kolom Kanan: Penjelasan & Info Singkat */}
               <div
                 className="about-content-col"
                 data-aos="fade-left"
                 data-aos-delay="120"
               >
                 <h3 className="about-lead">
-                  Halo, saya Ahmad Duwi Setianto, lulusan S1 Teknologi
-                  Informasi ITSNU Pekalongan dengan IPK 3,66.
+                  Halo, saya Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi
+                  ITSNU Pekalongan dengan IPK 3,66.
                 </h3>
 
                 <p className="about-paragraph">
@@ -781,12 +781,6 @@ export default function Portfolio({ currentRoute }) {
                   <div className="about-meta-item">
                     <span className="about-meta-label">IPK</span>
                     <span className="about-meta-val">3,66</span>
-                  </div>
-                  <div className="about-meta-item">
-                    <span className="about-meta-label">Fokus Karier</span>
-                    <span className="about-meta-val">
-                      IT dan Administrasi
-                    </span>
                   </div>
                 </div>
               </div>
@@ -831,10 +825,7 @@ export default function Portfolio({ currentRoute }) {
                           className="skill-clean-top"
                           style={{ marginBottom: 14 }}
                         >
-                          <span
-                            className="skill-clean-icon"
-                            aria-hidden="true"
-                          >
+                          <span className="skill-clean-icon" aria-hidden="true">
                             <span className="ms" style={{ fontSize: 20 }}>
                               {skill.icon || "code"}
                             </span>
@@ -877,10 +868,7 @@ export default function Portfolio({ currentRoute }) {
                           className="skill-clean-top"
                           style={{ marginBottom: 14 }}
                         >
-                          <span
-                            className="skill-clean-icon"
-                            aria-hidden="true"
-                          >
+                          <span className="skill-clean-icon" aria-hidden="true">
                             <span className="ms" style={{ fontSize: 20 }}>
                               {skill.icon || "description"}
                             </span>
@@ -1003,11 +991,7 @@ export default function Portfolio({ currentRoute }) {
                       </span>
 
                       {proj.image ? (
-                        <img
-                          src={proj.image}
-                          alt={proj.alt}
-                          loading="lazy"
-                        />
+                        <img src={proj.image} alt={proj.alt} loading="lazy" />
                       ) : (
                         <div className="project-pro-fallback">
                           <span
@@ -1306,7 +1290,7 @@ export default function Portfolio({ currentRoute }) {
                   className="mono"
                   style={{ fontSize: 12, color: "var(--ac)" }}
                 >
-                  Lihat Repositori
+                  Lihat Repositori ↗
                 </span>
               </a>
             </div>
