@@ -100,11 +100,11 @@ class ProjectController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:180'],
             'icon' => ['nullable', 'string', 'max:60'],
-            'summary' => ['required', 'string', 'max:255'],
+            'summary' => ['required', 'string', 'max:1000'],
             'description' => ['nullable', 'string'],
             'tags' => ['nullable', 'string'], // Dikirim sebagai teks dipisah koma dari form
-            'live_url' => ['nullable', 'url', 'max:255'],
-            'repo_url' => ['nullable', 'url', 'max:255'],
+            'live_url' => ['nullable', 'url', 'max:500'],
+            'repo_url' => ['nullable', 'url', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
@@ -134,11 +134,11 @@ class ProjectController extends Controller
         $validated = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:180'],
             'icon' => ['nullable', 'string', 'max:60'],
-            'summary' => ['sometimes', 'required', 'string', 'max:255'],
+            'summary' => ['sometimes', 'required', 'string', 'max:1000'],
             'description' => ['nullable', 'string'],
             'tags' => ['nullable', 'string'],
-            'live_url' => ['nullable', 'url', 'max:255'],
-            'repo_url' => ['nullable', 'url', 'max:255'],
+            'live_url' => ['nullable', 'url', 'max:500'],
+            'repo_url' => ['nullable', 'url', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
