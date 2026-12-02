@@ -197,27 +197,6 @@ export default function ProjectsPage({ currentRoute }) {
       <main className="story-flow">
         <section className="s subpage-shell" aria-label="Daftar Proyek">
           <div className="w">
-            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
-              <a
-                className="btn sm"
-                href="#/projects"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.location.hash = "#/";
-                }}
-                aria-label="Kembali ke beranda"
-              >
-                <span
-                  className="ms"
-                  style={{ fontSize: 16 }}
-                  aria-hidden="true"
-                >
-                  arrow_back
-                </span>
-                <span>Kembali ke Beranda</span>
-              </a>
-            </div>
-
             <div className="sec-header-center">
               <span className="sec-kicker-pill">Portofolio</span>
               <h2>
@@ -398,12 +377,6 @@ export default function ProjectsPage({ currentRoute }) {
           </div>
         </section>
       </main>
-
-      <footer className="mono footer-isolated">
-        <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
-        <a href="#/admin">Panel Admin</a>
-        <a href="#/">Beranda</a>
-      </footer>
     </>
   );
 }

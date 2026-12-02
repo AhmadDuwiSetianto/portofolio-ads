@@ -174,9 +174,6 @@ export default function ProjectDetail({ id, currentRoute }) {
                 <p className="mu" style={{ margin: "10px 0 20px" }}>
                   Data proyek yang dicari tidak tersedia atau sudah dihapus.
                 </p>
-                <a className="btn sm p" href="#/projects">
-                  <span>Kembali ke Semua Proyek</span>
-                </a>
               </div>
             ) : (
               <article className="project-detail-card">
@@ -294,12 +291,6 @@ export default function ProjectDetail({ id, currentRoute }) {
           </div>
         </section>
       </main>
-
-      <footer className="mono footer-isolated">
-        <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
-        <a href="#/admin">Panel Admin</a>
-        <a href="#/projects">Semua Proyek</a>
-      </footer>
     </>
   );
 }

@@ -148,9 +148,6 @@ export default function CertificateDetail({ id, currentRoute }) {
                 <p className="mu" style={{ margin: "10px 0 20px" }}>
                   Data sertifikat yang dicari tidak tersedia atau sudah dihapus.
                 </p>
-                <a className="btn sm p" href="#/certificates">
-                  <span>Kembali ke Daftar Sertifikat</span>
-                </a>
               </div>
             ) : (
               <article className="cert-detail-card">
@@ -242,12 +239,6 @@ export default function CertificateDetail({ id, currentRoute }) {
           </div>
         </section>
       </main>
-
-      <footer className="mono footer-isolated">
-        <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
-        <a href="#/admin">Panel Admin</a>
-        <a href="#/">Beranda</a>
-      </footer>
     </>
   );
 }

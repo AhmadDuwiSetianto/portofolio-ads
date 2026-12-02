@@ -276,27 +276,6 @@ export default function CertificatesPage({ currentRoute }) {
           <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
-            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
-              <a
-                className="btn sm"
-                href="#/certificates"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.location.hash = "#/";
-                }}
-                aria-label="Kembali ke beranda"
-              >
-                <span
-                  className="ms"
-                  style={{ fontSize: 16 }}
-                  aria-hidden="true"
-                >
-                  arrow_back
-                </span>
-                <span>Kembali ke Beranda</span>
-              </a>
-            </div>
-
             <div className="sec-header-center">
               <span className="sec-kicker-pill">Sertifikasi</span>
               <h2>
@@ -442,12 +421,6 @@ export default function CertificatesPage({ currentRoute }) {
           </div>
         </section>
       </main>
-
-      <footer className="mono footer-isolated">
-        <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
-        <a href="#/admin">Panel Admin</a>
-        <a href="#/">Beranda</a>
-      </footer>
     </>
   );
 }
