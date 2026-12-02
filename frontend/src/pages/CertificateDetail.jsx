@@ -135,24 +135,6 @@ export default function CertificateDetail({ id, currentRoute }) {
       <main className="story-flow">
         <section className="s subpage-shell" aria-label="Detail Sertifikat">
           <div className="w" style={{ maxWidth: 860 }}>
-            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <a className="btn sm" href="#/certificates">
-                  <span
-                    className="ms"
-                    style={{ fontSize: 16 }}
-                    aria-hidden="true"
-                  >
-                    arrow_back
-                  </span>
-                  <span>Semua Sertifikat</span>
-                </a>
-                <a className="btn sm" href="#/">
-                  <span>Beranda</span>
-                </a>
-              </div>
-            </div>
-
             {loading ? (
               <p className="mono mu" style={{ textAlign: "center" }}>
                 Memuat detail sertifikat...

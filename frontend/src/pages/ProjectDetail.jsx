@@ -158,24 +158,6 @@ export default function ProjectDetail({ id, currentRoute }) {
       <main className="story-flow">
         <section className="s subpage-shell" aria-label="Detail Proyek">
           <div className="w" style={{ maxWidth: 880 }}>
-            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <a href="#/projects" className="btn sm">
-                  <span
-                    className="ms"
-                    style={{ fontSize: 16 }}
-                    aria-hidden="true"
-                  >
-                    arrow_back
-                  </span>
-                  <span>Semua Proyek</span>
-                </a>
-                <a href="#/" className="btn sm">
-                  <span>Beranda</span>
-                </a>
-              </div>
-            </div>
-
             {loading ? (
               <p className="mono mu" style={{ textAlign: "center" }}>
                 Memuat detail proyek...
