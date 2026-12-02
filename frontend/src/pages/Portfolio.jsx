@@ -82,6 +82,38 @@ const extractMediaUrl = (record, extraKeys = []) => {
   return "";
 };
 
+const isImagePathLike = (val) => {
+  if (!val || typeof val !== "string") return false;
+  const s = val.trim();
+  if (!s) return false;
+  return (
+    s.startsWith("data:image/") ||
+    s.startsWith("blob:") ||
+    s.startsWith("http://") ||
+    s.startsWith("https://") ||
+    s.startsWith("/") ||
+    s.startsWith("storage/") ||
+    s.startsWith("public/") ||
+    /\.(png|jpe?g|webp|svg|gif|ico)(\?.*)?$/i.test(s)
+  );
+};
+
+const resolveSkillLogoUrl = (skill) => {
+  const fromMediaFields = extractMediaUrl(skill, [
+    "logo_url",
+    "logo_path",
+    "logo",
+    "icon_url",
+    "icon_path",
+  ]);
+  if (fromMediaFields) return fromMediaFields;
+
+  if (isImagePathLike(skill?.icon)) {
+    return resolveAssetUrl(skill.icon);
+  }
+  return "";
+};
+
 const getSkillLevelLabel = (percentage) => {
   const score = Number(percentage) || 0;
   if (score >= 85) return "Mahir";
@@ -557,9 +589,88 @@ export default function Portfolio({ currentRoute }) {
     [projects],
   );
 
+  const renderSkillCard = (skill, fallbackIcon) => {
+    const logoUrl = resolveSkillLogoUrl(skill);
+    const pct = Math.min(100, Math.max(0, Number(skill.percentage) || 0));
+
+    return (
+      <article className="skill-clean-card" key={skill.id}>
+        <div className="skill-clean-inner-top">
+          <div className="skill-clean-top">
+            <span className="skill-clean-icon" aria-hidden="true">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt={`Logo ${skill.name}`}
+                  className="skill-logo-img"
+                  loading="lazy"
+                />
+              ) : (
+                <span className="ms" style={{ fontSize: 18 }}>
+                  {skill.icon || fallbackIcon}
+                </span>
+              )}
+            </span>
+            <span className="skill-clean-pct">{getSkillLevelLabel(pct)}</span>
+          </div>
+
+          <div className="skill-clean-body">
+            <h4>{skill.name}</h4>
+            <p className="mu">{skill.description}</p>
+          </div>
+        </div>
+
+        <div className="skill-clean-meter" aria-hidden="true">
+          <span style={{ width: `${pct}%` }} />
+        </div>
+      </article>
+    );
+  };
+
   return (
     <>
       <style>{`
+        /* =========================================================
+           HERO: HAPUS CARD/KOTAK PEMBUNGKUS AGAR MENYATU (DESKTOP & MOBILE)
+           ========================================================= */
+        #hero,
+        .hero-isolated,
+        .hero-isolated .hc,
+        .hero-isolated .hc > div {
+          background: transparent !important;
+          background-color: transparent !important;
+          background-image: none !important;
+          border: none !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        .hero-isolated::before,
+        .hero-isolated::after,
+        .hero-isolated .hc::before,
+        .hero-isolated .hc::after {
+          display: none !important;
+          content: none !important;
+        }
+        @media (max-width: 860px) {
+          .hero-isolated {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+          }
+          .hero-isolated .hc {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 0 20px !important;
+            margin: 0 !important;
+          }
+        }
+
+        /* =========================================================
+           TOMBOL HERO CAPSULE SEJAJAR KANAN-KIRI
+           ========================================================= */
         .hero-cta {
           display: flex !important;
           flex-direction: row !important;
@@ -593,6 +704,446 @@ export default function Portfolio({ currentRoute }) {
             white-space: nowrap !important;
           }
         }
+
+        /* =========================================================
+           SAMBUNGAN ANTAR-SECTION TANPA PEMISAH
+           ========================================================= */
+        .story-flow,
+        .story-chapter,
+        .sec-about,
+        .sec-skills,
+        .sec-certs,
+        .sec-projects,
+        .sec-experience,
+        .sec-contact,
+        .footer-isolated {
+          border-top: none !important;
+          border-bottom: none !important;
+          box-shadow: none !important;
+        }
+        .story-flow,
+        .sec-about,
+        .sec-skills,
+        .sec-certs,
+        .sec-projects,
+        .sec-experience,
+        .sec-contact {
+          background: transparent !important;
+        }
+        .sec-about::before,
+        .sec-about::after,
+        .sec-skills::before,
+        .sec-skills::after,
+        .sec-certs::before,
+        .sec-certs::after,
+        .sec-projects::before,
+        .sec-projects::after,
+        .sec-experience::before,
+        .sec-experience::after,
+        .sec-contact::before,
+        .sec-contact::after {
+          display: none !important;
+        }
+
+        /* =========================================================
+           AMBIENT GRADIEN KANAN & KIRI (CENTER VERTIKAL & MENYAMBUNG)
+           ========================================================= */
+        .section-ambient-wrap {
+          position: relative;
+          overflow: visible !important;
+        }
+        .section-ambient-orb {
+          position: absolute;
+          top: 50%;
+          pointer-events: none;
+          border-radius: 9999px;
+          filter: blur(115px);
+          z-index: 0;
+          will-change: transform, opacity;
+        }
+        .section-ambient-orb-left {
+          width: 460px;
+          height: 460px;
+          left: 16%;
+          background: radial-gradient(
+            circle,
+            rgba(132, 204, 22, 0.25) 0%,
+            rgba(198, 248, 6, 0.1) 44%,
+            transparent 74%
+          );
+          animation: sectionOrbLeftPulse 13s ease-in-out infinite alternate;
+        }
+        .section-ambient-orb-right {
+          width: 460px;
+          height: 460px;
+          right: 12%;
+          background: radial-gradient(
+            circle,
+            rgba(132, 204, 22, 0.2) 0%,
+            rgba(16, 185, 129, 0.1) 46%,
+            transparent 75%
+          );
+          animation: sectionOrbRightPulse 15s ease-in-out infinite alternate;
+        }
+        .section-ambient-sheen {
+          position: absolute;
+          top: -150px;
+          bottom: -150px;
+          left: 0;
+          right: 0;
+          pointer-events: none;
+          z-index: 0;
+          background: radial-gradient(
+            ellipse 78% 58% at 50% 50%,
+            rgba(132, 204, 22, 0.065) 0%,
+            rgba(16, 185, 129, 0.025) 48%,
+            transparent 82%
+          );
+          animation: sectionSheenPulse 11s ease-in-out infinite alternate;
+        }
+        @keyframes sectionOrbLeftPulse {
+          0% {
+            transform: translate3d(-50%, -50%, 0) scale(0.95);
+            opacity: 0.76;
+          }
+          50% {
+            transform: translate3d(calc(-50% + 14px), calc(-50% - 10px), 0) scale(1.06);
+            opacity: 1;
+          }
+          100% {
+            transform: translate3d(calc(-50% - 10px), calc(-50% + 12px), 0) scale(0.98);
+            opacity: 0.8;
+          }
+        }
+        @keyframes sectionOrbRightPulse {
+          0% {
+            transform: translate3d(50%, -50%, 0) scale(1);
+            opacity: 0.7;
+          }
+          50% {
+            transform: translate3d(calc(50% - 16px), calc(-50% + 12px), 0) scale(1.07);
+            opacity: 0.94;
+          }
+          100% {
+            transform: translate3d(calc(50% + 10px), calc(-50% - 10px), 0) scale(0.96);
+            opacity: 0.74;
+          }
+        }
+        @keyframes sectionSheenPulse {
+          0% {
+            opacity: 0.65;
+          }
+          100% {
+            opacity: 1;
+          }
+        }
+        @media (max-width: 860px) {
+          .section-ambient-orb-left {
+            width: 300px;
+            height: 300px;
+            top: 34%;
+            left: 50%;
+            filter: blur(85px);
+          }
+          .section-ambient-orb-right {
+            width: 300px;
+            height: 300px;
+            top: 72%;
+            right: 50%;
+            filter: blur(90px);
+          }
+        }
+
+        /* =========================================================
+           SKILLS SECTION: 2 GRUP BERJEJER + CARD TINGGI SAMA PERSIS + LOGO IMAGE
+           ========================================================= */
+        .skills-split-columns {
+          display: grid !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          gap: 20px !important;
+          align-items: stretch !important;
+        }
+        .skills-split-columns .skills-group-block {
+          min-width: 0 !important;
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 14px !important;
+        }
+        .skills-split-columns .skills-group-head {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          gap: 10px !important;
+          min-height: 32px !important;
+          flex-wrap: nowrap !important;
+        }
+        .skills-split-columns .skills-group-head h3 {
+          font-size: 16px !important;
+          margin: 0 !important;
+          white-space: nowrap !important;
+          overflow: hidden !important;
+          text-overflow: ellipsis !important;
+        }
+        .skills-scroll-hint {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-size: 11.5px;
+          color: rgba(203, 213, 225, 0.72);
+          white-space: nowrap;
+        }
+        .skills-h-scroll {
+          display: flex !important;
+          flex-direction: row !important;
+          flex-wrap: nowrap !important;
+          align-items: stretch !important;
+          gap: 12px !important;
+          overflow-x: auto !important;
+          overflow-y: hidden !important;
+          scroll-behavior: smooth !important;
+          scroll-snap-type: x mandatory !important;
+          -webkit-overflow-scrolling: touch !important;
+          padding-bottom: 10px !important;
+          scrollbar-width: thin !important;
+          scrollbar-color: rgba(132, 204, 22, 0.45) rgba(255, 255, 255, 0.05) !important;
+        }
+        .skills-h-scroll::-webkit-scrollbar {
+          height: 5px;
+        }
+        .skills-h-scroll::-webkit-scrollbar-track {
+          background: rgba(255, 255, 255, 0.05);
+          border-radius: 999px;
+        }
+        .skills-h-scroll::-webkit-scrollbar-thumb {
+          background: rgba(132, 204, 22, 0.45);
+          border-radius: 999px;
+        }
+        .skills-h-scroll::-webkit-scrollbar-thumb:hover {
+          background: rgba(198, 248, 6, 0.75);
+        }
+        /* Ukuran Card Seragam & Presisi Kiri-Kanan */
+        .skills-h-scroll .skill-clean-card {
+          flex: 0 0 calc(50% - 6px) !important;
+          min-width: calc(50% - 6px) !important;
+          max-width: calc(50% - 6px) !important;
+          height: 215px !important;
+          min-height: 215px !important;
+          max-height: 215px !important;
+          box-sizing: border-box !important;
+          scroll-snap-align: start !important;
+          padding: 16px !important;
+          border-radius: 16px !important;
+          background: rgba(13, 17, 23, 0.72) !important;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
+          box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65) !important;
+          backdrop-filter: blur(12px) !important;
+          -webkit-backdrop-filter: blur(12px) !important;
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: space-between !important;
+          transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease !important;
+        }
+        .skills-h-scroll .skill-clean-card:hover {
+          transform: translateY(-2px) !important;
+          border-color: rgba(198, 248, 6, 0.35) !important;
+          background: rgba(17, 23, 31, 0.85) !important;
+        }
+        .skills-h-scroll .skill-clean-inner-top {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          overflow: hidden;
+        }
+        .skills-h-scroll .skill-clean-top {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          margin-bottom: 12px !important;
+          flex-shrink: 0 !important;
+        }
+        .skills-h-scroll .skill-clean-icon {
+          width: 38px !important;
+          height: 38px !important;
+          border-radius: 10px !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          overflow: hidden !important;
+          padding: 6px !important;
+          background: rgba(132, 204, 22, 0.12) !important;
+          border: 1px solid rgba(132, 204, 22, 0.22) !important;
+        }
+        .skill-logo-img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          display: block;
+          border-radius: 4px;
+        }
+        .skills-h-scroll .skill-clean-pct {
+          font-size: 11px !important;
+          padding: 3px 9px !important;
+          border-radius: 999px !important;
+        }
+        .skills-h-scroll .skill-clean-body h4 {
+          font-size: 14px !important;
+          font-weight: 600 !important;
+          line-height: 1.32 !important;
+          margin: 0 0 6px 0 !important;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .skills-h-scroll .skill-clean-body p {
+          font-size: 12px !important;
+          line-height: 1.5 !important;
+          margin: 0 !important;
+          display: -webkit-box;
+          -webkit-line-clamp: 4;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .skills-h-scroll .skill-clean-meter {
+          flex-shrink: 0 !important;
+          margin-top: 12px !important;
+        }
+        @media (max-width: 1024px) {
+          .skills-split-columns {
+            grid-template-columns: 1fr !important;
+            gap: 24px !important;
+          }
+        }
+        @media (max-width: 540px) {
+          .skills-split-columns .skills-group-head h3 {
+            font-size: 14.5px !important;
+          }
+          .skills-h-scroll .skill-clean-card {
+            flex: 0 0 calc(50% - 5px) !important;
+            min-width: calc(50% - 5px) !important;
+            max-width: calc(50% - 5px) !important;
+            height: 205px !important;
+            min-height: 205px !important;
+            max-height: 205px !important;
+            padding: 13px !important;
+          }
+          .skills-h-scroll .skill-clean-body h4 {
+            font-size: 13px !important;
+          }
+          .skills-h-scroll .skill-clean-body p {
+            font-size: 11.5px !important;
+            -webkit-line-clamp: 3;
+          }
+        }
+
+        /* =========================================================
+           PORTOFOLIO & RIWAYAT: CLEAN PROFESIONAL TANPA GARIS LINE BAWAH
+           ========================================================= */
+        .project-pro-bar,
+        .exp-pro-bar,
+        .exp-pro-footer {
+          display: none !important;
+        }
+        .project-pro-card {
+          border-radius: 18px !important;
+          background: rgba(13, 17, 23, 0.72) !important;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
+          box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.72) !important;
+          backdrop-filter: blur(12px) !important;
+          -webkit-backdrop-filter: blur(12px) !important;
+          overflow: hidden !important;
+          transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease !important;
+        }
+        .project-pro-card:hover {
+          transform: translateY(-4px) !important;
+          border-color: rgba(198, 248, 6, 0.35) !important;
+          box-shadow: 0 20px 40px -16px rgba(132, 204, 22, 0.16) !important;
+        }
+        .project-pro-body {
+          padding: 18px 20px 20px !important;
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: space-between !important;
+          gap: 16px !important;
+        }
+        .project-pro-footer {
+          border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+          padding-top: 12px !important;
+          margin-top: 0 !important;
+        }
+        .project-pro-status-row {
+          margin-bottom: 0 !important;
+        }
+
+        .exp-pro-card {
+          border-radius: 18px !important;
+          background: rgba(13, 17, 23, 0.72) !important;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
+          box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.72) !important;
+          backdrop-filter: blur(12px) !important;
+          -webkit-backdrop-filter: blur(12px) !important;
+          padding: 22px !important;
+          transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease !important;
+        }
+        .exp-pro-card:hover {
+          transform: translateY(-4px) !important;
+          border-color: rgba(198, 248, 6, 0.35) !important;
+          box-shadow: 0 20px 40px -16px rgba(132, 204, 22, 0.16) !important;
+        }
+        .exp-pro-desc {
+          margin-bottom: 0 !important;
+        }
+
+        /* =========================================================
+           MOBILE: PORTOFOLIO & RIWAYAT BERJEJER KE SAMPING (SMOOTH SCROLL)
+           ========================================================= */
+        @media (max-width: 860px) {
+          .projects-bento-grid,
+          .exp-cards-grid {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            align-items: stretch !important;
+            gap: 14px !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            scroll-behavior: smooth !important;
+            scroll-snap-type: x mandatory !important;
+            -webkit-overflow-scrolling: touch !important;
+            padding-bottom: 12px !important;
+            scrollbar-width: thin !important;
+            scrollbar-color: rgba(132, 204, 22, 0.45) rgba(255, 255, 255, 0.05) !important;
+          }
+          .projects-bento-grid::-webkit-scrollbar,
+          .exp-cards-grid::-webkit-scrollbar {
+            height: 5px;
+          }
+          .projects-bento-grid::-webkit-scrollbar-track,
+          .exp-cards-grid::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 999px;
+          }
+          .projects-bento-grid::-webkit-scrollbar-thumb,
+          .exp-cards-grid::-webkit-scrollbar-thumb {
+            background: rgba(132, 204, 22, 0.45);
+            border-radius: 999px;
+          }
+          .projects-bento-grid .project-pro-card,
+          .exp-cards-grid .exp-pro-card {
+            flex: 0 0 82% !important;
+            min-width: 82% !important;
+            max-width: 82% !important;
+            scroll-snap-align: start !important;
+          }
+        }
+        @media (max-width: 480px) {
+          .projects-bento-grid .project-pro-card,
+          .exp-cards-grid .exp-pro-card {
+            flex: 0 0 85% !important;
+            min-width: 85% !important;
+            max-width: 85% !important;
+          }
+        }
       `}</style>
 
       <SmokeCursor />
@@ -610,7 +1161,7 @@ export default function Portfolio({ currentRoute }) {
       />
 
       {/* =======================================================
-          HERO SECTION
+          HERO SECTION (TANPA CARD PEMBUNGKUS AGAR MENYATU)
          ======================================================= */}
       <section
         id="hero"
@@ -618,7 +1169,16 @@ export default function Portfolio({ currentRoute }) {
         className="hero-isolated"
         aria-label="Beranda"
       >
-        <div className="hero-veil-layer" aria-hidden="true">
+        <div
+          className="hero-veil-layer"
+          aria-hidden="true"
+          style={{
+            maskImage:
+              "linear-gradient(to bottom, black 0%, black 76%, transparent 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to bottom, black 0%, black 76%, transparent 100%)",
+          }}
+        >
           <DarkVeil
             color="#84cc16"
             speed={isMobile ? 0.2 : 0.36}
@@ -708,10 +1268,23 @@ export default function Portfolio({ currentRoute }) {
 
       <main className="story-flow">
         {/* =======================================================
-            ABOUT SECTION (TANPA CARD, GAMBAR DI KIRI, PENJELASAN DI KANAN)
+            ABOUT SECTION (GRADIENT KANAN & KIRI CENTER VERTIKAL)
            ======================================================= */}
-        <section className="s sec-about story-chapter" id="about">
-          <div className="w">
+        <section
+          className="s sec-about story-chapter section-ambient-wrap"
+          id="about"
+        >
+          <div className="section-ambient-sheen" aria-hidden="true" />
+          <div
+            className="section-ambient-orb section-ambient-orb-left"
+            aria-hidden="true"
+          />
+          <div
+            className="section-ambient-orb section-ambient-orb-right"
+            aria-hidden="true"
+          />
+
+          <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
               <span className="sec-kicker-pill">Profil</span>
               <h2>
@@ -728,6 +1301,7 @@ export default function Portfolio({ currentRoute }) {
                 className="about-character-col"
                 data-aos="fade-right"
                 data-aos-delay="80"
+                style={{ position: "relative" }}
               >
                 <div className="about-character-glow">
                   <img
@@ -789,10 +1363,23 @@ export default function Portfolio({ currentRoute }) {
         </section>
 
         {/* =======================================================
-            SKILLS SECTION
+            SKILLS SECTION (2 GRUP BERJEJER + CARD TINGGI SAMA PERSIS + LOGO UPLOAD)
            ======================================================= */}
-        <section className="s sec-skills story-chapter" id="skills">
-          <div className="w">
+        <section
+          className="s sec-skills story-chapter section-ambient-wrap"
+          id="skills"
+        >
+          <div className="section-ambient-sheen" aria-hidden="true" />
+          <div
+            className="section-ambient-orb section-ambient-orb-left"
+            aria-hidden="true"
+          />
+          <div
+            className="section-ambient-orb section-ambient-orb-right"
+            aria-hidden="true"
+          />
+
+          <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
               <span className="sec-kicker-pill">Keahlian</span>
               <h2>
@@ -804,7 +1391,8 @@ export default function Portfolio({ currentRoute }) {
               </p>
             </div>
 
-            <div className="skills-groups-stack">
+            <div className="skills-split-columns">
+              {/* Grup Kiri: Teknologi Informasi */}
               <div
                 className="skills-group-block"
                 data-aos="fade-up"
@@ -812,42 +1400,42 @@ export default function Portfolio({ currentRoute }) {
               >
                 <div className="skills-group-head">
                   <h3>Teknologi Informasi</h3>
-                  <span className="skills-col-badge">
-                    {programmingSkills.length} Kompetensi
-                  </span>
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <span className="skills-scroll-hint mono">
+                      Geser
+                      <span
+                        className="ms"
+                        style={{ fontSize: 14 }}
+                        aria-hidden="true"
+                      >
+                        arrow_forward
+                      </span>
+                    </span>
+                    <span className="skills-col-badge">
+                      {programmingSkills.length} Kompetensi
+                    </span>
+                  </div>
                 </div>
 
-                <div className="skills-cards-grid">
-                  {programmingSkills.map((skill) => (
-                    <article className="skill-clean-card" key={skill.id}>
-                      <div>
-                        <div
-                          className="skill-clean-top"
-                          style={{ marginBottom: 14 }}
-                        >
-                          <span className="skill-clean-icon" aria-hidden="true">
-                            <span className="ms" style={{ fontSize: 20 }}>
-                              {skill.icon || "code"}
-                            </span>
-                          </span>
-                          <span className="skill-clean-pct">
-                            {getSkillLevelLabel(skill.percentage)}
-                          </span>
-                        </div>
-                        <div className="skill-clean-body">
-                          <h4>{skill.name}</h4>
-                          <p className="mu">{skill.description}</p>
-                        </div>
-                      </div>
-
-                      <div className="skill-clean-meter" aria-hidden="true">
-                        <span style={{ width: `${skill.percentage}%` }} />
-                      </div>
-                    </article>
-                  ))}
+                <div
+                  className="skills-h-scroll"
+                  role="region"
+                  aria-label="Daftar keahlian Teknologi Informasi"
+                  tabIndex={0}
+                >
+                  {programmingSkills.map((skill) =>
+                    renderSkillCard(skill, "code"),
+                  )}
                 </div>
               </div>
 
+              {/* Grup Kanan: Administrasi dan Pengelolaan Data */}
               <div
                 className="skills-group-block"
                 data-aos="fade-up"
@@ -855,39 +1443,38 @@ export default function Portfolio({ currentRoute }) {
               >
                 <div className="skills-group-head">
                   <h3>Administrasi dan Pengelolaan Data</h3>
-                  <span className="skills-col-badge">
-                    {officeSkills.length} Kompetensi
-                  </span>
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <span className="skills-scroll-hint mono">
+                      Geser
+                      <span
+                        className="ms"
+                        style={{ fontSize: 14 }}
+                        aria-hidden="true"
+                      >
+                        arrow_forward
+                      </span>
+                    </span>
+                    <span className="skills-col-badge">
+                      {officeSkills.length} Kompetensi
+                    </span>
+                  </div>
                 </div>
 
-                <div className="skills-cards-grid">
-                  {officeSkills.map((skill) => (
-                    <article className="skill-clean-card" key={skill.id}>
-                      <div>
-                        <div
-                          className="skill-clean-top"
-                          style={{ marginBottom: 14 }}
-                        >
-                          <span className="skill-clean-icon" aria-hidden="true">
-                            <span className="ms" style={{ fontSize: 20 }}>
-                              {skill.icon || "description"}
-                            </span>
-                          </span>
-                          <span className="skill-clean-pct">
-                            {getSkillLevelLabel(skill.percentage)}
-                          </span>
-                        </div>
-                        <div className="skill-clean-body">
-                          <h4>{skill.name}</h4>
-                          <p className="mu">{skill.description}</p>
-                        </div>
-                      </div>
-
-                      <div className="skill-clean-meter" aria-hidden="true">
-                        <span style={{ width: `${skill.percentage}%` }} />
-                      </div>
-                    </article>
-                  ))}
+                <div
+                  className="skills-h-scroll"
+                  role="region"
+                  aria-label="Daftar keahlian Administrasi dan Pengelolaan Data"
+                  tabIndex={0}
+                >
+                  {officeSkills.map((skill) =>
+                    renderSkillCard(skill, "description"),
+                  )}
                 </div>
               </div>
             </div>
@@ -897,8 +1484,21 @@ export default function Portfolio({ currentRoute }) {
         {/* =======================================================
             CERTIFICATES SECTION
            ======================================================= */}
-        <section className="s sec-certs story-chapter" id="certificates">
-          <div className="w">
+        <section
+          className="s sec-certs story-chapter section-ambient-wrap"
+          id="certificates"
+        >
+          <div className="section-ambient-sheen" aria-hidden="true" />
+          <div
+            className="section-ambient-orb section-ambient-orb-left"
+            aria-hidden="true"
+          />
+          <div
+            className="section-ambient-orb section-ambient-orb-right"
+            aria-hidden="true"
+          />
+
+          <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
               <span className="sec-kicker-pill">Sertifikasi</span>
               <h2>
@@ -940,10 +1540,23 @@ export default function Portfolio({ currentRoute }) {
         </section>
 
         {/* =======================================================
-            PROJECTS SECTION
+            PROJECTS SECTION (CLEAN TANPA GARIS LINE BAWAH)
            ======================================================= */}
-        <section className="s sec-projects story-chapter" id="projects">
-          <div className="w">
+        <section
+          className="s sec-projects story-chapter section-ambient-wrap"
+          id="projects"
+        >
+          <div className="section-ambient-sheen" aria-hidden="true" />
+          <div
+            className="section-ambient-orb section-ambient-orb-left"
+            aria-hidden="true"
+          />
+          <div
+            className="section-ambient-orb section-ambient-orb-right"
+            aria-hidden="true"
+          />
+
+          <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
               <span className="sec-kicker-pill">Portofolio</span>
               <h2>
@@ -1077,9 +1690,6 @@ export default function Portfolio({ currentRoute }) {
                             </span>
                           </span>
                         </div>
-                        <div className="project-pro-bar" aria-hidden="true">
-                          <span />
-                        </div>
                       </div>
                     </div>
                   </a>
@@ -1090,10 +1700,23 @@ export default function Portfolio({ currentRoute }) {
         </section>
 
         {/* =======================================================
-            EXPERIENCE SECTION
+            EXPERIENCE SECTION (CLEAN TANPA GARIS LINE BAWAH)
            ======================================================= */}
-        <section className="s sec-experience story-chapter" id="experience">
-          <div className="w">
+        <section
+          className="s sec-experience story-chapter section-ambient-wrap"
+          id="experience"
+        >
+          <div className="section-ambient-sheen" aria-hidden="true" />
+          <div
+            className="section-ambient-orb section-ambient-orb-left"
+            aria-hidden="true"
+          />
+          <div
+            className="section-ambient-orb section-ambient-orb-right"
+            aria-hidden="true"
+          />
+
+          <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
               <span className="sec-kicker-pill">Riwayat</span>
               <h2>
@@ -1130,12 +1753,6 @@ export default function Portfolio({ currentRoute }) {
                     <h3 className="exp-pro-role">{item.role}</h3>
                     <p className="exp-pro-desc">{item.desc}</p>
                   </div>
-
-                  <div className="exp-pro-footer">
-                    <div className="exp-pro-bar" aria-hidden="true">
-                      <span />
-                    </div>
-                  </div>
                 </article>
               ))}
             </div>
@@ -1145,8 +1762,21 @@ export default function Portfolio({ currentRoute }) {
         {/* =======================================================
             CONTACT SECTION
            ======================================================= */}
-        <section className="s sec-contact story-chapter" id="contact">
-          <div className="w">
+        <section
+          className="s sec-contact story-chapter section-ambient-wrap"
+          id="contact"
+        >
+          <div className="section-ambient-sheen" aria-hidden="true" />
+          <div
+            className="section-ambient-orb section-ambient-orb-left"
+            aria-hidden="true"
+          />
+          <div
+            className="section-ambient-orb section-ambient-orb-right"
+            aria-hidden="true"
+          />
+
+          <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
               <span className="sec-kicker-pill">Kontak</span>
               <h2>
