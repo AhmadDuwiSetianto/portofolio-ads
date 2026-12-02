@@ -198,7 +198,6 @@ export default function ProjectsPage({ currentRoute }) {
         <section className="s subpage-shell" aria-label="Daftar Proyek">
           <div className="w">
             <div className="sec-header-center">
-              <span className="sec-kicker-pill">Portofolio</span>
               <h2>
                 Proyek dan <span className="h2-lime">Karya</span>
               </h2>

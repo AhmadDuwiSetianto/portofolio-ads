@@ -277,7 +277,6 @@ export default function CertificatesPage({ currentRoute }) {
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center">
-              <span className="sec-kicker-pill">Sertifikasi</span>
               <h2>
                 Sertifikasi dan{" "}
                 <span className="h2-lime">Pengembangan Kompetensi</span>
