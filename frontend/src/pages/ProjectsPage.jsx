@@ -289,7 +289,6 @@ export default function ProjectsPage({ currentRoute }) {
                                 {p.primaryTech}
                               </span>
                             </span>
-                            <span className="project-pro-pill">PORTOFOLIO</span>
                           </div>
 
                           <h3 className="project-pro-title">{p.title}</h3>
