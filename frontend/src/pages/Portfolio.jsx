@@ -455,6 +455,10 @@ export default function Portfolio({ currentRoute }) {
           display: none !important;
         }
 
+        #experience {
+          scroll-margin-top: 84px;
+        }
+
         .section-ambient-wrap {
           position: relative;
           overflow: visible !important;
@@ -746,6 +750,34 @@ export default function Portfolio({ currentRoute }) {
           margin-bottom: 0 !important;
         }
 
+        .exp-cards-grid--scroll {
+          display: flex !important;
+          flex-direction: row !important;
+          flex-wrap: nowrap !important;
+          align-items: stretch !important;
+          gap: 16px !important;
+          overflow-x: auto !important;
+          overflow-y: hidden !important;
+          scroll-snap-type: x mandatory !important;
+          -webkit-overflow-scrolling: touch !important;
+          padding-bottom: 12px !important;
+          scrollbar-width: thin !important;
+          scrollbar-color: rgba(132, 204, 22, 0.45) rgba(255, 255, 255, 0.05) !important;
+        }
+        .exp-cards-grid--scroll .exp-pro-card {
+          flex: 0 0 calc((100% - 32px) / 3) !important;
+          min-width: calc((100% - 32px) / 3) !important;
+          max-width: calc((100% - 32px) / 3) !important;
+          scroll-snap-align: start !important;
+        }
+        @media (max-width: 1024px) {
+          .exp-cards-grid--scroll .exp-pro-card {
+            flex: 0 0 52% !important;
+            min-width: 52% !important;
+            max-width: 52% !important;
+          }
+        }
+
         @media (max-width: 860px) {
           .projects-bento-grid,
           .exp-cards-grid {
@@ -761,7 +793,8 @@ export default function Portfolio({ currentRoute }) {
             padding-bottom: 12px !important;
           }
           .projects-bento-grid .project-pro-card,
-          .exp-cards-grid .exp-pro-card {
+          .exp-cards-grid .exp-pro-card,
+          .exp-cards-grid--scroll .exp-pro-card {
             flex: 0 0 82% !important;
             min-width: 82% !important;
             max-width: 82% !important;
@@ -770,7 +803,8 @@ export default function Portfolio({ currentRoute }) {
         }
         @media (max-width: 480px) {
           .projects-bento-grid .project-pro-card,
-          .exp-cards-grid .exp-pro-card {
+          .exp-cards-grid .exp-pro-card,
+          .exp-cards-grid--scroll .exp-pro-card {
             flex: 0 0 85% !important;
             min-width: 85% !important;
             max-width: 85% !important;
@@ -1317,7 +1351,11 @@ export default function Portfolio({ currentRoute }) {
               </div>
             </div>
 
-            <div className="exp-cards-grid">
+            <div
+              className={`exp-cards-grid ${
+                experiences.length > 3 ? "exp-cards-grid--scroll" : ""
+              }`}
+            >
               {experiences.map((item, idx) => (
                 <article
                   className="exp-pro-card"

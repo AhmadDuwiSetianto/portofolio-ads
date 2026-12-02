@@ -37,6 +37,7 @@ export default function Navbar({
   const [isDark, setIsDark] = useState(getInitialDark);
   const [lockedTarget, setLockedTarget] = useState(null);
   const unlockTimerRef = useRef(null);
+  const rafScrollRef = useRef(null);
 
   useEffect(() => {
     const syncThemeFromDom = () => {
@@ -66,6 +67,7 @@ export default function Navbar({
     return () => {
       window.removeEventListener("resize", onResize);
       if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+      if (rafScrollRef.current) cancelAnimationFrame(rafScrollRef.current);
     };
   }, [menuOpen]);
 
@@ -78,15 +80,31 @@ export default function Navbar({
   };
 
   const scrollToSection = (targetId) => {
+    if (rafScrollRef.current) cancelAnimationFrame(rafScrollRef.current);
+
     if (targetId === "#hero") {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    const el = document.querySelector(targetId);
-    if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 24;
-      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-    }
+
+    let attempts = 0;
+    const tryScroll = () => {
+      attempts += 1;
+      const el = document.querySelector(targetId);
+      if (el) {
+        const headerEl = document.querySelector("header");
+        const headerOffset = (headerEl?.offsetHeight || 72) + 12;
+        const top =
+          el.getBoundingClientRect().top + window.scrollY - headerOffset;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        return;
+      }
+      if (attempts < 25) {
+        rafScrollRef.current = requestAnimationFrame(tryScroll);
+      }
+    };
+
+    tryScroll();
   };
 
   const navigateItem = (item) => {
@@ -108,9 +126,14 @@ export default function Navbar({
       setLockedTarget(null);
     }, 1250);
 
-    if (window.location.hash.startsWith("#/") && window.location.hash !== "#/") {
+    const isOnSubpage =
+      window.location.hash.startsWith("#/") && window.location.hash !== "#/";
+
+    if (isOnSubpage) {
       window.location.hash = "#/";
-      setTimeout(() => scrollToSection(targetId), 120);
+      rafScrollRef.current = requestAnimationFrame(() => {
+        scrollToSection(targetId);
+      });
     } else {
       scrollToSection(targetId);
     }
