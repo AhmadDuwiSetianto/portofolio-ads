@@ -26,6 +26,21 @@ const upsertMeta = (attrName, attrValue, content) => {
   el.setAttribute("content", content);
 };
 
+const normalizeExperiences = (rawList) => {
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    return EXPERIENCE;
+  }
+  return rawList.map((item, idx) => ({
+    id: item.id ?? idx,
+    period: item.period || item.year || item.duration || "Periode",
+    role:
+      item.role || item.title || item.position || "Pengalaman & Pendidikan",
+    place:
+      item.place || item.institution || item.company || item.location || "",
+    desc: item.desc || item.description || item.summary || "",
+  }));
+};
+
 export default function Portfolio({ currentRoute }) {
   const heroRef = useRef(null);
   const lenisRef = useRef(null);
@@ -33,6 +48,7 @@ export default function Portfolio({ currentRoute }) {
   const [apiSkills, setApiSkills] = useState([]);
   const [certificates, setCertificates] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [experiences, setExperiences] = useState(EXPERIENCE);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [activeSection, setActiveSection] = useState("#hero");
   const [copied, setTersalin] = useState(false);
@@ -41,8 +57,8 @@ export default function Portfolio({ currentRoute }) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", "dark");
-    localStorage.setItem("theme", "dark");
+    document.documentElement.setAttribute("data-theme", themeMode);
+    localStorage.setItem("theme", themeMode);
   }, [themeMode]);
 
   const { scrollYProgress } = useScroll();
@@ -132,7 +148,8 @@ export default function Portfolio({ currentRoute }) {
       api.get("/skills"),
       api.get("/certificates"),
       api.get("/projects"),
-    ]).then(([skillsRes, certsRes, projectsRes]) => {
+      api.get("/experiences"),
+    ]).then(([skillsRes, certsRes, projectsRes, expRes]) => {
       if (!active) return;
       if (skillsRes.status === "fulfilled") {
         setApiSkills(skillsRes.value.data?.data || skillsRes.value.data || []);
@@ -144,6 +161,10 @@ export default function Portfolio({ currentRoute }) {
         setProjects(
           projectsRes.value.data?.data || projectsRes.value.data || [],
         );
+      }
+      if (expRes.status === "fulfilled") {
+        const rows = expRes.value.data?.data || expRes.value.data || [];
+        setExperiences(normalizeExperiences(rows));
       }
       setProjectsLoading(false);
     });
@@ -192,7 +213,7 @@ export default function Portfolio({ currentRoute }) {
 
     aosElements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [programmingSkills, officeSkills, certificates, projects]);
+  }, [programmingSkills, officeSkills, certificates, projects, experiences]);
 
   useEffect(() => {
     const sectionIds = STORY_CHAPTERS.map((c) => c.href);
@@ -242,7 +263,7 @@ export default function Portfolio({ currentRoute }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", measureOffsets);
     };
-  }, [certificates, projects]);
+  }, [certificates, projects, experiences]);
 
   const handleSmoothAnchor = (e, selector, duration = 1.05) => {
     e.preventDefault();
@@ -1285,13 +1306,22 @@ export default function Portfolio({ currentRoute }) {
                 serta pemahaman saya dalam bidang teknologi informasi dan
                 pekerjaan profesional.
               </p>
+              <div className="sec-header-action">
+                <a
+                  className="btn sm"
+                  href="#/experience"
+                  aria-label="Lihat semua riwayat"
+                >
+                  <span>Lihat Semua</span>
+                </a>
+              </div>
             </div>
 
             <div className="exp-cards-grid">
-              {EXPERIENCE.map((item, idx) => (
+              {experiences.map((item, idx) => (
                 <article
                   className="exp-pro-card"
-                  key={item.role}
+                  key={item.id ?? item.role}
                   data-aos="fade-up"
                   data-aos-delay={Math.min(60 + idx * 50, 200)}
                 >
@@ -1307,9 +1337,11 @@ export default function Portfolio({ currentRoute }) {
                       </span>
                     </div>
 
-                    <p className="exp-pro-place mono">{item.place}</p>
+                    {item.place && (
+                      <p className="exp-pro-place mono">{item.place}</p>
+                    )}
                     <h3 className="exp-pro-role">{item.role}</h3>
-                    <p className="exp-pro-desc">{item.desc}</p>
+                    {item.desc && <p className="exp-pro-desc">{item.desc}</p>}
                   </div>
                 </article>
               ))}

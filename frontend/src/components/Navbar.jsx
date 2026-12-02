@@ -5,17 +5,27 @@ export const NAV_ITEMS = [
   { href: "#hero", label: "Beranda", type: "section" },
   { href: "#about", label: "Profil", type: "section" },
   { href: "#skills", label: "Keahlian", type: "section" },
-  { href: "#/certificates", sectionId: "#certificates", label: "Sertifikat", type: "route" },
-  { href: "#/projects", sectionId: "#projects", label: "Proyek", type: "route" },
+  {
+    href: "#/certificates",
+    sectionId: "#certificates",
+    label: "Sertifikat",
+    type: "route",
+  },
+  {
+    href: "#/projects",
+    sectionId: "#projects",
+    label: "Proyek",
+    type: "route",
+  },
   { href: "#experience", label: "Riwayat", type: "section" },
   { href: "#contact", label: "Kontak", type: "section" },
 ];
 
 const getInitialDark = () => {
-  if (typeof document === "undefined") return false;
+  if (typeof document === "undefined") return true;
   const attr = document.documentElement.dataset.theme;
   if (attr) return attr === "dark";
-  return (localStorage.getItem("theme") || "light") === "dark";
+  return (localStorage.getItem("theme") || "dark") === "dark";
 };
 
 export default function Navbar({
@@ -29,9 +39,21 @@ export default function Navbar({
   const unlockTimerRef = useRef(null);
 
   useEffect(() => {
-    const themeStr = isDark ? "dark" : "light";
-    document.documentElement.dataset.theme = themeStr;
-    onThemeChange?.(themeStr);
+    const syncThemeFromDom = () => {
+      const attr = document.documentElement.dataset.theme;
+      if (attr) {
+        setIsDark(attr === "dark");
+      }
+    };
+    syncThemeFromDom();
+
+    const observer = new MutationObserver(syncThemeFromDom);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -80,7 +102,6 @@ export default function Navbar({
 
     const targetId = item.href;
 
-    // Kunci tujuan sementara agar tab tidak berpindah berurutan saat melewati section lain
     setLockedTarget(targetId);
     if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
     unlockTimerRef.current = setTimeout(() => {
@@ -96,14 +117,12 @@ export default function Navbar({
   };
 
   const getCurrentValue = () => {
-    // 1. Jika sedang membuka halaman rute terpisah
     if (currentRoute.startsWith("#/certificates")) return "#/certificates";
     if (currentRoute.startsWith("#/projects")) return "#/projects";
+    if (currentRoute.startsWith("#/experience")) return "#experience";
 
-    // 2. Jika sedang dalam proses lompat klik menu
     if (lockedTarget) return lockedTarget;
 
-    // 3. Sinkronisasi posisi scroll pada halaman utama
     if (currentRoute === "" || currentRoute === "#/") {
       if (activeSection === "#certificates") return "#/certificates";
       if (activeSection === "#projects") return "#/projects";
@@ -135,7 +154,6 @@ export default function Navbar({
           ADS
         </a>
 
-        {/* Navigasi Desktop dengan JellyRadio */}
         <nav
           className="header-center"
           id="desktop-nav"
@@ -200,7 +218,6 @@ export default function Navbar({
         </div>
       </header>
 
-      {/* Navigasi Mobile: Toggle Menu Bawaan */}
       <div className={`mp ${menuOpen ? "o" : ""}`} aria-hidden={!menuOpen}>
         {NAV_ITEMS.map((item) => (
           <a
