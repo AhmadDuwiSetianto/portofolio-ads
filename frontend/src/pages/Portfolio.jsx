@@ -6,264 +6,15 @@ import ConcaveCarousel from "../components/ConcaveCarousel";
 import DarkVeil from "../components/DarkVeil";
 import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
+import SectionAmbient from "../components/SectionAmbient";
 import SmokeCursor from "../components/SmokeCursor";
+import {
+  detectSkillCategory,
+  EXPERIENCE,
+  STORY_CHAPTERS,
+} from "../data/portfolioData";
+import { extractMediaUrl, resolveSkillLogoUrl } from "../utils/media";
 import "../electric-cloud-theme.css";
-
-const API_ORIGIN = (
-  import.meta.env.VITE_API_URL || "https://portofolio-ads-api.wasmer.app/api"
-).replace(/\/api\/?$/, "");
-
-const resolveAssetUrl = (rawUrl) => {
-  if (!rawUrl || typeof rawUrl !== "string") return "";
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return "";
-  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:"))
-    return trimmed;
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(trimmed)) {
-    return trimmed.replace(
-      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i,
-      API_ORIGIN,
-    );
-  }
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    return trimmed;
-  }
-  const normalizedPath = trimmed.startsWith("public/")
-    ? `/storage/${trimmed.replace(/^public\//, "")}`
-    : trimmed.startsWith("storage/")
-      ? `/${trimmed}`
-      : trimmed.startsWith("/")
-        ? trimmed
-        : `/storage/${trimmed}`;
-  return `${API_ORIGIN}${normalizedPath}`;
-};
-
-const extractMediaUrl = (record, extraKeys = []) => {
-  if (!record || typeof record !== "object") return "";
-  const keys = [
-    ...extraKeys,
-    "image_path",
-    "image_url",
-    "image",
-    "thumbnail",
-    "thumbnail_url",
-    "cover_url",
-    "cover",
-    "banner_url",
-    "banner",
-    "screenshot_url",
-    "screenshot",
-    "photo_url",
-    "photo",
-    "file_url",
-    "file_path",
-    "url",
-  ];
-
-  for (const key of keys) {
-    const val = record[key];
-    if (typeof val === "string" && val.trim()) {
-      const resolved = resolveAssetUrl(val);
-      if (resolved && !resolved.includes("/storage/http")) return resolved;
-    } else if (val && typeof val === "object") {
-      const nested = extractMediaUrl(val);
-      if (nested) return nested;
-    }
-  }
-
-  if (Array.isArray(record.images) && record.images.length > 0) {
-    return extractMediaUrl(
-      typeof record.images[0] === "string"
-        ? { url: record.images[0] }
-        : record.images[0],
-    );
-  }
-
-  return "";
-};
-
-const isImagePathLike = (val) => {
-  if (!val || typeof val !== "string") return false;
-  const s = val.trim();
-  if (!s) return false;
-  return (
-    s.startsWith("data:image/") ||
-    s.startsWith("blob:") ||
-    s.startsWith("http://") ||
-    s.startsWith("https://") ||
-    s.startsWith("/") ||
-    s.startsWith("storage/") ||
-    s.startsWith("public/") ||
-    /\.(png|jpe?g|webp|svg|gif|ico)(\?.*)?$/i.test(s)
-  );
-};
-
-const resolveSkillLogoUrl = (skill) => {
-  const fromMediaFields = extractMediaUrl(skill, [
-    "logo_url",
-    "logo_path",
-    "logo",
-    "icon_url",
-    "icon_path",
-  ]);
-  if (fromMediaFields) return fromMediaFields;
-
-  if (isImagePathLike(skill?.icon)) {
-    return resolveAssetUrl(skill.icon);
-  }
-  return "";
-};
-
-const DEFAULT_PROGRAMMING_SKILLS = [
-  {
-    id: "prog-web-app",
-    name: "Pengembangan Aplikasi Web",
-    category: "programming",
-    icon: "web",
-    description:
-      "Perancangan dan pembangunan sistem informasi berbasis web untuk mendukung pencatatan serta pengelolaan data operasional.",
-    percentage: 80,
-  },
-  {
-    id: "prog-frontend",
-    name: "HTML, CSS, JavaScript",
-    category: "programming",
-    icon: "terminal",
-    description:
-      "Penyusunan antarmuka halaman web yang rapi, responsif, dan mudah digunakan di berbagai perangkat.",
-    percentage: 78,
-  },
-  {
-    id: "prog-backend",
-    name: "PHP, Laravel, MySQL",
-    category: "programming",
-    icon: "storage",
-    description:
-      "Pengelolaan alur aplikasi, autentikasi pengguna, serta struktur basis data untuk sistem administrasi.",
-    percentage: 80,
-  },
-  {
-    id: "prog-qa",
-    name: "Pengujian Fungsional Aplikasi",
-    category: "programming",
-    icon: "bug_report",
-    description:
-      "Pemeriksaan kesesuaian fitur, pencatatan kendala sistem, dan verifikasi kelayakan aplikasi sebelum digunakan.",
-    percentage: 78,
-  },
-  {
-    id: "prog-operating-system",
-    name: "Pengelolaan Perangkat dan Sistem Operasi",
-    category: "programming",
-    icon: "computer",
-    description:
-      "Instalasi perangkat lunak kerja, pengaturan sistem operasi Windows, serta pemeliharaan perangkat operasional harian.",
-    percentage: 80,
-  },
-];
-
-const ADMIN_OFFICE_SKILLS = [
-  {
-    id: "office-word",
-    name: "Microsoft Word",
-    category: "office",
-    icon: "description",
-    description:
-      "Penyusunan surat resmi, laporan kegiatan, notulensi, dan perapian format dokumen perkantoran.",
-    percentage: 86,
-  },
-  {
-    id: "office-excel",
-    name: "Microsoft Excel",
-    category: "office",
-    icon: "table_chart",
-    description:
-      "Penginputan data, penggunaan rumus pengolahan tabel, penyaringan informasi, dan pembuatan laporan rekap.",
-    percentage: 85,
-  },
-  {
-    id: "office-data-recap",
-    name: "Pengolahan dan Rekapitulasi Data",
-    category: "office",
-    icon: "analytics",
-    description:
-      "Pengecekan ketepatan data, pengelompokan informasi, dan penyusunan ringkasan laporan secara berkala.",
-    percentage: 85,
-  },
-  {
-    id: "office-document-drafting",
-    name: "Penyusunan Dokumen",
-    category: "office",
-    icon: "edit_document",
-    description:
-      "Pembuatan dokumen administrasi, panduan operasional, dan kelengkapan berkas sesuai standar kerja.",
-    percentage: 85,
-  },
-  {
-    id: "office-archiving",
-    name: "Pengarsipan Dokumen",
-    category: "office",
-    icon: "folder_managed",
-    description:
-      "Penataan, penamaan, dan pengelompokan arsip fisik maupun digital agar mudah ditelusuri kembali.",
-    percentage: 86,
-  },
-  {
-    id: "office-administration",
-    name: "Administrasi dan Pencatatan",
-    category: "office",
-    icon: "assignment",
-    description:
-      "Pencatatan aktivitas operasional, verifikasi kelengkapan berkas, serta pemantauan alur dokumen masuk dan keluar.",
-    percentage: 85,
-  },
-];
-
-const EXPERIENCE = [
-  {
-    period: "2022 — 2026",
-    role: "S1 Teknologi Informasi",
-    place: "ITSNU Pekalongan · IPK 3,66",
-    desc: "Menempuh pendidikan di bidang teknologi informasi dengan fokus pada sistem informasi, pengelolaan data, pengembangan aplikasi web, serta penerapan teknologi untuk mendukung proses kerja.",
-  },
-  {
-    period: "Magang",
-    role: "Web & UI Developer Intern",
-    place: "Creatifa Multimedia",
-    desc: "Berkontribusi dalam pengembangan antarmuka web pengelolaan data pelanggan, penyesuaian tampilan halaman, serta dokumentasi kebutuhan fitur bersama tim.",
-  },
-  {
-    period: "Sertifikasi",
-    role: "Junior Web Developer & Graphic Designer",
-    place: "LSP TIK & BBPVP Semarang",
-    desc: "Mengikuti pelatihan vokasi dan uji kompetensi di bidang pemrograman web terstruktur, pengelolaan basis data, serta penyusunan materi visual komunikasi.",
-  },
-];
-
-const STORY_CHAPTERS = [
-  { href: "#hero", label: "Beranda" },
-  { href: "#about", label: "Tentang" },
-  { href: "#skills", label: "Keahlian" },
-  { href: "#certificates", label: "Sertifikasi" },
-  { href: "#projects", label: "Proyek" },
-  { href: "#experience", label: "Pengalaman" },
-  { href: "#contact", label: "Kontak" },
-];
-
-const detectSkillCategory = (skill) => {
-  if (skill.category === "office" || skill.category === "programming") {
-    return skill.category;
-  }
-  const text = `${skill.name || ""} ${skill.description || ""}`.toLowerCase();
-  if (
-    /(word|excel|office|admin|arsip|archiv|data entry|administrasi|dokumen|rekap)/.test(
-      text,
-    )
-  ) {
-    return "office";
-  }
-  return "programming";
-};
 
 const upsertMeta = (attrName, attrValue, content) => {
   let el = document.querySelector(`meta[${attrName}="${attrValue}"]`);
@@ -296,25 +47,26 @@ export default function Portfolio({ currentRoute }) {
 
   const { scrollYProgress } = useScroll();
   const smoothScrollProgress = useSpring(scrollYProgress, {
-    stiffness: 160,
-    damping: 28,
-    mass: 0.25,
+    stiffness: 170,
+    damping: 30,
+    mass: 0.2,
   });
 
   const { scrollYProgress: heroScrollProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
-  const heroTextY = useTransform(heroScrollProgress, [0, 1], [0, -64]);
-  const heroTextOpacity = useTransform(heroScrollProgress, [0, 0.85], [1, 0.2]);
+  const heroTextY = useTransform(heroScrollProgress, [0, 1], [0, -56]);
+  const heroTextOpacity = useTransform(heroScrollProgress, [0, 0.85], [1, 0.25]);
 
   useEffect(() => {
+    if (isMobile) return;
+
     const lenis = new Lenis({
-      duration: 1.15,
+      duration: 1.1,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       wheelMultiplier: 0.95,
-      touchMultiplier: 1.4,
     });
     lenisRef.current = lenis;
 
@@ -330,7 +82,7 @@ export default function Portfolio({ currentRoute }) {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [isMobile]);
 
   useEffect(() => {
     const title = "Ahmad Duwi Setianto — Portofolio IT & Administrasi";
@@ -401,26 +153,13 @@ export default function Portfolio({ currentRoute }) {
   }, []);
 
   const { programmingSkills, officeSkills } = useMemo(() => {
-    const normalizedApi = apiSkills.map((s) => ({
+    const normalized = apiSkills.map((s) => ({
       ...s,
       category: detectSkillCategory(s),
     }));
-
-    const apiProg = normalizedApi.filter((s) => s.category === "programming");
-    const apiOffice = normalizedApi.filter((s) => s.category === "office");
-
-    const progList = apiProg.length > 0 ? apiProg : DEFAULT_PROGRAMMING_SKILLS;
-
-    const existingOfficeNames = new Set(
-      apiOffice.map((s) => s.name.toLowerCase()),
-    );
-    const extraOffice = ADMIN_OFFICE_SKILLS.filter(
-      (s) => !existingOfficeNames.has(s.name.toLowerCase()),
-    );
-
     return {
-      programmingSkills: progList,
-      officeSkills: [...apiOffice, ...extraOffice],
+      programmingSkills: normalized.filter((s) => s.category === "programming"),
+      officeSkills: normalized.filter((s) => s.category === "office"),
     };
   }, [apiSkills]);
 
@@ -431,7 +170,7 @@ export default function Portfolio({ currentRoute }) {
     aosElements.forEach((el) => {
       const delay = Math.min(
         Number(el.getAttribute("data-aos-delay") || 0),
-        320,
+        240,
       );
       el.style.setProperty("--aos-delay", `${delay}ms`);
     });
@@ -441,19 +180,17 @@ export default function Portfolio({ currentRoute }) {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add("aos-animate");
-          } else {
-            entry.target.classList.remove("aos-animate");
+            observer.unobserve(entry.target);
           }
         });
       },
       {
         threshold: 0.05,
-        rootMargin: "0px 0px -16px 0px",
+        rootMargin: "0px 0px -12px 0px",
       },
     );
 
     aosElements.forEach((el) => observer.observe(el));
-
     return () => observer.disconnect();
   }, [programmingSkills, officeSkills, certificates, projects]);
 
@@ -475,9 +212,7 @@ export default function Portfolio({ currentRoute }) {
 
     const updateActiveChapter = () => {
       ticking = false;
-      const y = window.scrollY;
-      const vh = window.innerHeight;
-      const pos = y + vh * 0.35;
+      const pos = window.scrollY + window.innerHeight * 0.35;
       let current = "#hero";
       for (let i = 0; i < sectionOffsets.length; i++) {
         if (pos >= sectionOffsets[i].top) {
@@ -509,7 +244,7 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [certificates, projects]);
 
-  const handleSmoothAnchor = (e, selector, duration = 1.1) => {
+  const handleSmoothAnchor = (e, selector, duration = 1.05) => {
     e.preventDefault();
     const lenis = lenisRef.current;
 
@@ -596,6 +331,7 @@ export default function Portfolio({ currentRoute }) {
                   alt={`Logo ${skill.name}`}
                   className="skill-logo-img"
                   loading="lazy"
+                  decoding="async"
                 />
               </span>
             ) : (
@@ -619,16 +355,11 @@ export default function Portfolio({ currentRoute }) {
   return (
     <>
       <style>{`
-        /* =========================================================
-           HERO: HAPUS CARD/KOTAK PEMBUNGKUS AGAR MENYATU (DESKTOP & MOBILE)
-           ========================================================= */
         #hero,
         .hero-isolated,
         .hero-isolated .hc,
         .hero-isolated .hc > div {
           background: transparent !important;
-          background-color: transparent !important;
-          background-image: none !important;
           border: none !important;
           border-radius: 0 !important;
           box-shadow: none !important;
@@ -640,32 +371,24 @@ export default function Portfolio({ currentRoute }) {
         .hero-isolated .hc::before,
         .hero-isolated .hc::after {
           display: none !important;
-          content: none !important;
         }
         @media (max-width: 860px) {
           .hero-isolated {
             padding-left: 0 !important;
             padding-right: 0 !important;
-            margin-left: 0 !important;
-            margin-right: 0 !important;
           }
           .hero-isolated .hc {
             width: 100% !important;
             max-width: 100% !important;
             padding: 0 20px !important;
-            margin: 0 !important;
           }
         }
 
-        /* =========================================================
-           TOMBOL HERO CAPSULE SEJAJAR KANAN-KIRI
-           ========================================================= */
         .hero-cta {
           display: flex !important;
           flex-direction: row !important;
           flex-wrap: nowrap !important;
           align-items: center !important;
-          justify-content: flex-start !important;
           gap: 12px !important;
         }
         .hero-cta .btn {
@@ -679,24 +402,15 @@ export default function Portfolio({ currentRoute }) {
         }
         @media (max-width: 640px) {
           .hero-cta {
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
             gap: 10px !important;
           }
           .hero-cta .btn {
-            border-radius: 999px !important;
-            width: auto !important;
-            flex: 0 1 auto !important;
             padding: 0 16px !important;
             height: 38px !important;
             font-size: 12.5px !important;
-            white-space: nowrap !important;
           }
         }
 
-        /* =========================================================
-           SAMBUNGAN ANTAR-SECTION TANPA PEMISAH
-           ========================================================= */
         .story-flow,
         .story-chapter,
         .sec-about,
@@ -709,34 +423,17 @@ export default function Portfolio({ currentRoute }) {
           border-top: none !important;
           border-bottom: none !important;
           box-shadow: none !important;
-        }
-        .story-flow,
-        .sec-about,
-        .sec-skills,
-        .sec-certs,
-        .sec-projects,
-        .sec-experience,
-        .sec-contact {
           background: transparent !important;
         }
-        .sec-about::before,
-        .sec-about::after,
-        .sec-skills::before,
-        .sec-skills::after,
-        .sec-certs::before,
-        .sec-certs::after,
-        .sec-projects::before,
-        .sec-projects::after,
-        .sec-experience::before,
-        .sec-experience::after,
-        .sec-contact::before,
-        .sec-contact::after {
+        .sec-about::before, .sec-about::after,
+        .sec-skills::before, .sec-skills::after,
+        .sec-certs::before, .sec-certs::after,
+        .sec-projects::before, .sec-projects::after,
+        .sec-experience::before, .sec-experience::after,
+        .sec-contact::before, .sec-contact::after {
           display: none !important;
         }
 
-        /* =========================================================
-           AMBIENT GRADIEN KANAN & KIRI (CENTER VERTIKAL & MENYAMBUNG)
-           ========================================================= */
         .section-ambient-wrap {
           position: relative;
           overflow: visible !important;
@@ -746,106 +443,84 @@ export default function Portfolio({ currentRoute }) {
           top: 50%;
           pointer-events: none;
           border-radius: 9999px;
-          filter: blur(115px);
+          filter: blur(96px);
           z-index: 0;
-          will-change: transform, opacity;
         }
         .section-ambient-orb-left {
-          width: 460px;
-          height: 460px;
+          width: 420px;
+          height: 420px;
           left: 16%;
+          transform: translate3d(-50%, -50%, 0);
           background: radial-gradient(
             circle,
-            rgba(132, 204, 22, 0.25) 0%,
-            rgba(198, 248, 6, 0.1) 44%,
+            rgba(132, 204, 22, 0.22) 0%,
+            rgba(198, 248, 6, 0.08) 45%,
             transparent 74%
           );
-          animation: sectionOrbLeftPulse 13s ease-in-out infinite alternate;
+          animation: sectionOrbLeftPulse 14s ease-in-out infinite alternate;
         }
         .section-ambient-orb-right {
-          width: 460px;
-          height: 460px;
+          width: 420px;
+          height: 420px;
           right: 12%;
+          transform: translate3d(50%, -50%, 0);
           background: radial-gradient(
             circle,
-            rgba(132, 204, 22, 0.2) 0%,
-            rgba(16, 185, 129, 0.1) 46%,
+            rgba(132, 204, 22, 0.18) 0%,
+            rgba(16, 185, 129, 0.09) 46%,
             transparent 75%
           );
-          animation: sectionOrbRightPulse 15s ease-in-out infinite alternate;
+          animation: sectionOrbRightPulse 16s ease-in-out infinite alternate;
         }
         .section-ambient-sheen {
           position: absolute;
-          top: -150px;
-          bottom: -150px;
+          top: -120px;
+          bottom: -120px;
           left: 0;
           right: 0;
           pointer-events: none;
           z-index: 0;
           background: radial-gradient(
             ellipse 78% 58% at 50% 50%,
-            rgba(132, 204, 22, 0.065) 0%,
-            rgba(16, 185, 129, 0.025) 48%,
+            rgba(132, 204, 22, 0.06) 0%,
+            rgba(16, 185, 129, 0.02) 48%,
             transparent 82%
           );
-          animation: sectionSheenPulse 11s ease-in-out infinite alternate;
         }
         @keyframes sectionOrbLeftPulse {
-          0% {
-            transform: translate3d(-50%, -50%, 0) scale(0.95);
-            opacity: 0.76;
-          }
-          50% {
-            transform: translate3d(calc(-50% + 14px), calc(-50% - 10px), 0) scale(1.06);
-            opacity: 1;
-          }
-          100% {
-            transform: translate3d(calc(-50% - 10px), calc(-50% + 12px), 0) scale(0.98);
-            opacity: 0.8;
-          }
+          0% { transform: translate3d(-50%, -50%, 0) scale(0.96); }
+          100% { transform: translate3d(calc(-50% + 12px), calc(-50% - 10px), 0) scale(1.05); }
         }
         @keyframes sectionOrbRightPulse {
-          0% {
-            transform: translate3d(50%, -50%, 0) scale(1);
-            opacity: 0.7;
-          }
-          50% {
-            transform: translate3d(calc(50% - 16px), calc(-50% + 12px), 0) scale(1.07);
-            opacity: 0.94;
-          }
-          100% {
-            transform: translate3d(calc(50% + 10px), calc(-50% - 10px), 0) scale(0.96);
-            opacity: 0.74;
-          }
-        }
-        @keyframes sectionSheenPulse {
-          0% {
-            opacity: 0.65;
-          }
-          100% {
-            opacity: 1;
-          }
+          0% { transform: translate3d(50%, -50%, 0) scale(1); }
+          100% { transform: translate3d(calc(50% - 14px), calc(-50% + 10px), 0) scale(1.05); }
         }
         @media (max-width: 860px) {
+          .section-ambient-orb {
+            filter: blur(52px);
+            animation: none !important;
+          }
           .section-ambient-orb-left {
-            width: 300px;
-            height: 300px;
+            width: 240px;
+            height: 240px;
             top: 34%;
             left: 50%;
-            filter: blur(85px);
+            transform: translate3d(-50%, -50%, 0);
           }
           .section-ambient-orb-right {
-            width: 300px;
-            height: 300px;
+            width: 240px;
+            height: 240px;
             top: 72%;
             right: 50%;
-            filter: blur(90px);
+            transform: translate3d(50%, -50%, 0);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .section-ambient-orb {
+            animation: none !important;
           }
         }
 
-        /* =========================================================
-           SKILLS SECTION: 2 GRUP BERJEJER + CARD TINGGI SAMA PERSIS + LOGO IMAGE
-           ========================================================= */
         .skills-split-columns {
           display: grid !important;
           grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -864,7 +539,6 @@ export default function Portfolio({ currentRoute }) {
           justify-content: space-between !important;
           gap: 10px !important;
           min-height: 32px !important;
-          flex-wrap: nowrap !important;
         }
         .skills-split-columns .skills-group-head h3 {
           font-size: 16px !important;
@@ -896,46 +570,33 @@ export default function Portfolio({ currentRoute }) {
           scrollbar-width: thin !important;
           scrollbar-color: rgba(132, 204, 22, 0.45) rgba(255, 255, 255, 0.05) !important;
         }
-        .skills-h-scroll::-webkit-scrollbar {
-          height: 5px;
-        }
-        .skills-h-scroll::-webkit-scrollbar-track {
-          background: rgba(255, 255, 255, 0.05);
-          border-radius: 999px;
-        }
-        .skills-h-scroll::-webkit-scrollbar-thumb {
-          background: rgba(132, 204, 22, 0.45);
-          border-radius: 999px;
-        }
-        .skills-h-scroll::-webkit-scrollbar-thumb:hover {
-          background: rgba(198, 248, 6, 0.75);
-        }
-        /* Ukuran Card Seragam & Presisi Kiri-Kanan */
         .skills-h-scroll .skill-clean-card {
           flex: 0 0 calc(50% - 6px) !important;
           min-width: calc(50% - 6px) !important;
           max-width: calc(50% - 6px) !important;
           height: 215px !important;
-          min-height: 215px !important;
-          max-height: 215px !important;
           box-sizing: border-box !important;
           scroll-snap-align: start !important;
           padding: 16px !important;
           border-radius: 16px !important;
-          background: rgba(13, 17, 23, 0.72) !important;
+          background: rgba(13, 17, 23, 0.84) !important;
           border: 1px solid rgba(255, 255, 255, 0.08) !important;
-          box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.65) !important;
-          backdrop-filter: blur(12px) !important;
-          -webkit-backdrop-filter: blur(12px) !important;
           display: flex !important;
           flex-direction: column !important;
           justify-content: flex-start !important;
-          transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease !important;
+          transition: transform 0.22s ease, border-color 0.22s ease !important;
+        }
+        @media (min-width: 861px) {
+          .skills-h-scroll .skill-clean-card,
+          .project-pro-card,
+          .exp-pro-card {
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+          }
         }
         .skills-h-scroll .skill-clean-card:hover {
           transform: translateY(-2px) !important;
           border-color: rgba(198, 248, 6, 0.35) !important;
-          background: rgba(17, 23, 31, 0.85) !important;
         }
         .skills-h-scroll .skill-clean-inner-top {
           display: flex;
@@ -946,7 +607,6 @@ export default function Portfolio({ currentRoute }) {
         .skills-h-scroll .skill-clean-top {
           display: flex !important;
           align-items: center !important;
-          justify-content: flex-start !important;
           margin-bottom: 12px !important;
           flex-shrink: 0 !important;
         }
@@ -957,7 +617,6 @@ export default function Portfolio({ currentRoute }) {
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
-          overflow: hidden !important;
           padding: 6px !important;
           background: rgba(132, 204, 22, 0.12) !important;
           border: 1px solid rgba(132, 204, 22, 0.22) !important;
@@ -970,21 +629,13 @@ export default function Portfolio({ currentRoute }) {
           justify-content: center !important;
           background: transparent !important;
           border: none !important;
-          box-shadow: none !important;
           padding: 0 !important;
-          margin: 0 !important;
         }
         .skill-logo-img {
           width: 46px !important;
           height: 46px !important;
-          max-width: 46px !important;
-          max-height: 46px !important;
           object-fit: contain !important;
           display: block !important;
-          background: transparent !important;
-          border: none !important;
-          box-shadow: none !important;
-          border-radius: 0 !important;
         }
         .skill-clean-meter,
         .skill-clean-pct {
@@ -1024,8 +675,6 @@ export default function Portfolio({ currentRoute }) {
             min-width: calc(50% - 5px) !important;
             max-width: calc(50% - 5px) !important;
             height: 205px !important;
-            min-height: 205px !important;
-            max-height: 205px !important;
             padding: 13px !important;
           }
           .skills-h-scroll .skill-clean-body h4 {
@@ -1037,28 +686,28 @@ export default function Portfolio({ currentRoute }) {
           }
         }
 
-        /* =========================================================
-           PORTOFOLIO & RIWAYAT: CLEAN PROFESIONAL TANPA GARIS LINE BAWAH
-           ========================================================= */
         .project-pro-bar,
         .exp-pro-bar,
         .exp-pro-footer {
           display: none !important;
         }
-        .project-pro-card {
+        .project-pro-card,
+        .exp-pro-card {
           border-radius: 18px !important;
-          background: rgba(13, 17, 23, 0.72) !important;
+          background: rgba(13, 17, 23, 0.84) !important;
           border: 1px solid rgba(255, 255, 255, 0.08) !important;
-          box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.72) !important;
-          backdrop-filter: blur(12px) !important;
-          -webkit-backdrop-filter: blur(12px) !important;
-          overflow: hidden !important;
-          transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease !important;
+          transition: transform 0.25s ease, border-color 0.25s ease !important;
         }
-        .project-pro-card:hover {
-          transform: translateY(-4px) !important;
+        .project-pro-card {
+          overflow: hidden !important;
+        }
+        .exp-pro-card {
+          padding: 22px !important;
+        }
+        .project-pro-card:hover,
+        .exp-pro-card:hover {
+          transform: translateY(-3px) !important;
           border-color: rgba(198, 248, 6, 0.35) !important;
-          box-shadow: 0 20px 40px -16px rgba(132, 204, 22, 0.16) !important;
         }
         .project-pro-body {
           padding: 18px 20px 20px !important;
@@ -1070,34 +719,12 @@ export default function Portfolio({ currentRoute }) {
         .project-pro-footer {
           border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
           padding-top: 12px !important;
-          margin-top: 0 !important;
         }
-        .project-pro-status-row {
-          margin-bottom: 0 !important;
-        }
-
-        .exp-pro-card {
-          border-radius: 18px !important;
-          background: rgba(13, 17, 23, 0.72) !important;
-          border: 1px solid rgba(255, 255, 255, 0.08) !important;
-          box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.72) !important;
-          backdrop-filter: blur(12px) !important;
-          -webkit-backdrop-filter: blur(12px) !important;
-          padding: 22px !important;
-          transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease !important;
-        }
-        .exp-pro-card:hover {
-          transform: translateY(-4px) !important;
-          border-color: rgba(198, 248, 6, 0.35) !important;
-          box-shadow: 0 20px 40px -16px rgba(132, 204, 22, 0.16) !important;
-        }
+        .project-pro-status-row,
         .exp-pro-desc {
           margin-bottom: 0 !important;
         }
 
-        /* =========================================================
-           MOBILE: PORTOFOLIO & RIWAYAT BERJEJER KE SAMPING (SMOOTH SCROLL)
-           ========================================================= */
         @media (max-width: 860px) {
           .projects-bento-grid,
           .exp-cards-grid {
@@ -1108,26 +735,9 @@ export default function Portfolio({ currentRoute }) {
             gap: 14px !important;
             overflow-x: auto !important;
             overflow-y: hidden !important;
-            scroll-behavior: smooth !important;
             scroll-snap-type: x mandatory !important;
             -webkit-overflow-scrolling: touch !important;
             padding-bottom: 12px !important;
-            scrollbar-width: thin !important;
-            scrollbar-color: rgba(132, 204, 22, 0.45) rgba(255, 255, 255, 0.05) !important;
-          }
-          .projects-bento-grid::-webkit-scrollbar,
-          .exp-cards-grid::-webkit-scrollbar {
-            height: 5px;
-          }
-          .projects-bento-grid::-webkit-scrollbar-track,
-          .exp-cards-grid::-webkit-scrollbar-track {
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 999px;
-          }
-          .projects-bento-grid::-webkit-scrollbar-thumb,
-          .exp-cards-grid::-webkit-scrollbar-thumb {
-            background: rgba(132, 204, 22, 0.45);
-            border-radius: 999px;
           }
           .projects-bento-grid .project-pro-card,
           .exp-cards-grid .exp-pro-card {
@@ -1147,7 +757,7 @@ export default function Portfolio({ currentRoute }) {
         }
       `}</style>
 
-      <SmokeCursor />
+      {!isMobile && <SmokeCursor />}
 
       <motion.div
         id="scroll-progress"
@@ -1161,9 +771,6 @@ export default function Portfolio({ currentRoute }) {
         onThemeChange={setThemeMode}
       />
 
-      {/* =======================================================
-          HERO SECTION (TANPA CARD PEMBUNGKUS AGAR MENYATU)
-         ======================================================= */}
       <section
         id="hero"
         ref={heroRef}
@@ -1182,13 +789,13 @@ export default function Portfolio({ currentRoute }) {
         >
           <DarkVeil
             color="#84cc16"
-            speed={isMobile ? 0.2 : 0.36}
+            speed={isMobile ? 0.16 : 0.34}
             scale={1.05}
             flow={1}
-            sheen={isMobile ? 0.14 : 0.24}
-            glow={isMobile ? 0.16 : 0.28}
+            sheen={isMobile ? 0.1 : 0.22}
+            glow={isMobile ? 0.12 : 0.26}
             grain={0}
-            quality={isMobile ? 0.2 : 0.42}
+            quality={isMobile ? 0.15 : 0.4}
             mouseInteraction={!isMobile}
             mouseStrength={0.9}
             intro={false}
@@ -1198,7 +805,7 @@ export default function Portfolio({ currentRoute }) {
           />
         </div>
 
-        <LanyardCanvas heroRef={heroRef} />
+        {!isMobile && <LanyardCanvas heroRef={heroRef} />}
 
         <motion.div
           className="hc"
@@ -1213,7 +820,7 @@ export default function Portfolio({ currentRoute }) {
             <h1>
               <span
                 data-aos="fade-up"
-                data-aos-delay="60"
+                data-aos-delay="40"
                 style={{ display: "inline-block" }}
               >
                 Mengenal Saya Melalui
@@ -1221,21 +828,21 @@ export default function Portfolio({ currentRoute }) {
               <span
                 className="accent-word"
                 data-aos="fade-up"
-                data-aos-delay="110"
+                data-aos-delay="80"
               >
                 Karya
               </span>{" "}
               <span
                 className="hero-title-gradient"
                 data-aos="fade-up"
-                data-aos-delay="160"
+                data-aos-delay="120"
                 style={{ display: "inline-block" }}
               >
                 dan Pengalaman.
               </span>
             </h1>
 
-            <p className="hero-desc" data-aos="fade-up" data-aos-delay="200">
+            <p className="hero-desc" data-aos="fade-up" data-aos-delay="160">
               Lulusan S1 Teknologi Informasi dengan pengalaman dalam
               pengembangan aplikasi web, pengelolaan dokumen, pengolahan data,
               dan kegiatan administrasi.
@@ -1247,8 +854,8 @@ export default function Portfolio({ currentRoute }) {
                 href="#projects"
                 aria-label="Lihat portofolio"
                 data-aos="fade-up"
-                data-aos-delay="260"
-                onClick={(e) => handleSmoothAnchor(e, "#projects", 1.1)}
+                data-aos-delay="200"
+                onClick={(e) => handleSmoothAnchor(e, "#projects", 1.05)}
               >
                 <span>Lihat Portofolio</span>
               </a>
@@ -1257,8 +864,8 @@ export default function Portfolio({ currentRoute }) {
                 href="#about"
                 aria-label="Tentang saya"
                 data-aos="fade-up"
-                data-aos-delay="290"
-                onClick={(e) => handleSmoothAnchor(e, "#about", 1.1)}
+                data-aos-delay="230"
+                onClick={(e) => handleSmoothAnchor(e, "#about", 1.05)}
               >
                 <span>Tentang Saya</span>
               </a>
@@ -1268,22 +875,11 @@ export default function Portfolio({ currentRoute }) {
       </section>
 
       <main className="story-flow">
-        {/* =======================================================
-            ABOUT SECTION (GRADIENT KANAN & KIRI CENTER VERTIKAL)
-           ======================================================= */}
         <section
           className="s sec-about story-chapter section-ambient-wrap"
           id="about"
         >
-          <div className="section-ambient-sheen" aria-hidden="true" />
-          <div
-            className="section-ambient-orb section-ambient-orb-left"
-            aria-hidden="true"
-          />
-          <div
-            className="section-ambient-orb section-ambient-orb-right"
-            aria-hidden="true"
-          />
+          <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
@@ -1301,7 +897,7 @@ export default function Portfolio({ currentRoute }) {
               <div
                 className="about-character-col"
                 data-aos="fade-right"
-                data-aos-delay="80"
+                data-aos-delay="60"
                 style={{ position: "relative" }}
               >
                 <div className="about-character-glow">
@@ -1309,7 +905,9 @@ export default function Portfolio({ currentRoute }) {
                     src="/images/karikatur-profil.webp"
                     alt="Ilustrasi Ahmad Duwi Setianto berseragam ITSNU Pekalongan"
                     className="about-character-img"
-                    loading="lazy"
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
                   />
                 </div>
               </div>
@@ -1317,7 +915,7 @@ export default function Portfolio({ currentRoute }) {
               <div
                 className="about-content-col"
                 data-aos="fade-left"
-                data-aos-delay="120"
+                data-aos-delay="100"
               >
                 <h3 className="about-lead">
                   Halo, saya Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi
@@ -1363,22 +961,11 @@ export default function Portfolio({ currentRoute }) {
           </div>
         </section>
 
-        {/* =======================================================
-            SKILLS SECTION (2 GRUP BERJEJER + CARD TINGGI SAMA PERSIS + LOGO UPLOAD)
-           ======================================================= */}
         <section
           className="s sec-skills story-chapter section-ambient-wrap"
           id="skills"
         >
-          <div className="section-ambient-sheen" aria-hidden="true" />
-          <div
-            className="section-ambient-orb section-ambient-orb-left"
-            aria-hidden="true"
-          />
-          <div
-            className="section-ambient-orb section-ambient-orb-right"
-            aria-hidden="true"
-          />
+          <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
@@ -1393,11 +980,10 @@ export default function Portfolio({ currentRoute }) {
             </div>
 
             <div className="skills-split-columns">
-              {/* Grup Kiri: Teknologi Informasi */}
               <div
                 className="skills-group-block"
                 data-aos="fade-up"
-                data-aos-delay="100"
+                data-aos-delay="80"
               >
                 <div className="skills-group-head">
                   <h3>Teknologi Informasi</h3>
@@ -1436,11 +1022,10 @@ export default function Portfolio({ currentRoute }) {
                 </div>
               </div>
 
-              {/* Grup Kanan: Administrasi dan Pengelolaan Data */}
               <div
                 className="skills-group-block"
                 data-aos="fade-up"
-                data-aos-delay="150"
+                data-aos-delay="120"
               >
                 <div className="skills-group-head">
                   <h3>Administrasi dan Pengelolaan Data</h3>
@@ -1482,22 +1067,11 @@ export default function Portfolio({ currentRoute }) {
           </div>
         </section>
 
-        {/* =======================================================
-            CERTIFICATES SECTION
-           ======================================================= */}
         <section
           className="s sec-certs story-chapter section-ambient-wrap"
           id="certificates"
         >
-          <div className="section-ambient-sheen" aria-hidden="true" />
-          <div
-            className="section-ambient-orb section-ambient-orb-left"
-            aria-hidden="true"
-          />
-          <div
-            className="section-ambient-orb section-ambient-orb-right"
-            aria-hidden="true"
-          />
+          <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
@@ -1540,22 +1114,11 @@ export default function Portfolio({ currentRoute }) {
           </div>
         </section>
 
-        {/* =======================================================
-            PROJECTS SECTION (CLEAN TANPA GARIS LINE BAWAH)
-           ======================================================= */}
         <section
           className="s sec-projects story-chapter section-ambient-wrap"
           id="projects"
         >
-          <div className="section-ambient-sheen" aria-hidden="true" />
-          <div
-            className="section-ambient-orb section-ambient-orb-left"
-            aria-hidden="true"
-          />
-          <div
-            className="section-ambient-orb section-ambient-orb-right"
-            aria-hidden="true"
-          />
+          <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
@@ -1597,7 +1160,7 @@ export default function Portfolio({ currentRoute }) {
                     aria-label={`Buka detail ${proj.title}`}
                     className="project-pro-card"
                     data-aos="fade-up"
-                    data-aos-delay={Math.min(80 + idx * 55, 280)}
+                    data-aos-delay={Math.min(60 + idx * 45, 220)}
                   >
                     <div className="project-pro-media">
                       <span className="project-corner-badge">
@@ -1605,7 +1168,12 @@ export default function Portfolio({ currentRoute }) {
                       </span>
 
                       {proj.image ? (
-                        <img src={proj.image} alt={proj.alt} loading="lazy" />
+                        <img
+                          src={proj.image}
+                          alt={proj.alt}
+                          loading="lazy"
+                          decoding="async"
+                        />
                       ) : (
                         <div className="project-pro-fallback">
                           <span
@@ -1700,22 +1268,11 @@ export default function Portfolio({ currentRoute }) {
           </div>
         </section>
 
-        {/* =======================================================
-            EXPERIENCE SECTION (CLEAN TANPA GARIS LINE BAWAH)
-           ======================================================= */}
         <section
           className="s sec-experience story-chapter section-ambient-wrap"
           id="experience"
         >
-          <div className="section-ambient-sheen" aria-hidden="true" />
-          <div
-            className="section-ambient-orb section-ambient-orb-left"
-            aria-hidden="true"
-          />
-          <div
-            className="section-ambient-orb section-ambient-orb-right"
-            aria-hidden="true"
-          />
+          <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
@@ -1736,7 +1293,7 @@ export default function Portfolio({ currentRoute }) {
                   className="exp-pro-card"
                   key={item.role}
                   data-aos="fade-up"
-                  data-aos-delay={Math.min(80 + idx * 60, 260)}
+                  data-aos-delay={Math.min(60 + idx * 50, 200)}
                 >
                   <div>
                     <div className="exp-pro-top">
@@ -1760,22 +1317,11 @@ export default function Portfolio({ currentRoute }) {
           </div>
         </section>
 
-        {/* =======================================================
-            CONTACT SECTION
-           ======================================================= */}
         <section
           className="s sec-contact story-chapter section-ambient-wrap"
           id="contact"
         >
-          <div className="section-ambient-sheen" aria-hidden="true" />
-          <div
-            className="section-ambient-orb section-ambient-orb-left"
-            aria-hidden="true"
-          />
-          <div
-            className="section-ambient-orb section-ambient-orb-right"
-            aria-hidden="true"
-          />
+          <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center" data-aos="fade-up">
@@ -1794,7 +1340,7 @@ export default function Portfolio({ currentRoute }) {
             <div
               className="contact-strip"
               data-aos="fade-up"
-              data-aos-delay="140"
+              data-aos-delay="100"
             >
               <div className="contact-cell">
                 <div>
@@ -1929,13 +1475,10 @@ export default function Portfolio({ currentRoute }) {
         </section>
       </main>
 
-      {/* =======================================================
-          FOOTER
-         ======================================================= */}
       <footer
         className="mono footer-isolated"
         data-aos="fade-up"
-        data-aos-delay="60"
+        data-aos-delay="40"
       >
         <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
         <a href="#/admin" aria-label="Masuk ke Panel Admin">
@@ -1944,7 +1487,7 @@ export default function Portfolio({ currentRoute }) {
         <a
           href="#/"
           aria-label="Kembali ke bagian atas halaman"
-          onClick={(e) => handleSmoothAnchor(e, "#/", 1.1)}
+          onClick={(e) => handleSmoothAnchor(e, "#/", 1.05)}
         >
           Kembali ke Atas ↑
         </a>
