@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import api from "../api";
 import Navbar from "../components/Navbar";
-import SectionAmbient from "../components/SectionAmbient";
-import SmokeCursor from "../components/SmokeCursor";
 import { extractMediaUrl } from "../utils/media";
 import "../electric-cloud-theme.css";
 
 export default function ProjectsPage({ currentRoute }) {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", "dark");
@@ -34,12 +31,6 @@ export default function ProjectsPage({ currentRoute }) {
     return () => {
       active = false;
     };
-  }, []);
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 860);
-    window.addEventListener("resize", onResize, { passive: true });
-    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   const projectCards = useMemo(
@@ -78,105 +69,56 @@ export default function ProjectsPage({ currentRoute }) {
   return (
     <>
       <style>{`
-        .subpage-shell,
+        html,
+        body,
+        #root {
+          max-width: 100%;
+          overflow-x: hidden;
+        }
         .story-flow,
-        .footer-isolated {
+        .footer-isolated,
+        .subpage-shell {
           border-top: none !important;
           border-bottom: none !important;
           box-shadow: none !important;
           background: transparent !important;
         }
-        .section-ambient-wrap {
-          position: relative;
-          overflow: visible !important;
-        }
-        .section-ambient-orb {
-          position: absolute;
-          top: 50%;
-          pointer-events: none;
-          border-radius: 9999px;
-          filter: blur(96px);
-          z-index: 0;
-        }
-        .section-ambient-orb-left {
-          width: 400px;
-          height: 400px;
-          left: 16%;
-          transform: translate3d(-50%, -50%, 0);
-          background: radial-gradient(
-            circle,
-            rgba(132, 204, 22, 0.2) 0%,
-            rgba(198, 248, 6, 0.08) 45%,
-            transparent 74%
-          );
-        }
-        .section-ambient-orb-right {
-          width: 400px;
-          height: 400px;
-          right: 12%;
-          transform: translate3d(50%, -50%, 0);
-          background: radial-gradient(
-            circle,
-            rgba(132, 204, 22, 0.16) 0%,
-            rgba(16, 185, 129, 0.08) 46%,
-            transparent 75%
-          );
-        }
-        .section-ambient-sheen {
-          position: absolute;
-          top: -120px;
-          bottom: -120px;
-          left: 0;
-          right: 0;
-          pointer-events: none;
-          z-index: 0;
-          background: radial-gradient(
-            ellipse 78% 58% at 50% 50%,
-            rgba(132, 204, 22, 0.055) 0%,
-            rgba(16, 185, 129, 0.02) 48%,
-            transparent 82%
-          );
+        .subpage-shell {
+          padding-top: 96px !important;
+          padding-bottom: 64px !important;
         }
         @media (max-width: 860px) {
-          .section-ambient-orb {
-            filter: blur(52px);
-          }
-          .section-ambient-orb-left {
-            width: 240px;
-            height: 240px;
-            left: 50%;
-            transform: translate3d(-50%, -50%, 0);
-          }
-          .section-ambient-orb-right {
-            width: 240px;
-            height: 240px;
-            right: 50%;
-            transform: translate3d(50%, -50%, 0);
+          .subpage-shell {
+            padding-top: 84px !important;
+            padding-bottom: 48px !important;
           }
         }
-
         .project-pro-bar {
           display: none !important;
         }
         .project-page-card {
           border-radius: 18px !important;
-          background: rgba(13, 17, 23, 0.84) !important;
+          background: #0d1117 !important;
           border: 1px solid rgba(255, 255, 255, 0.08) !important;
           overflow: hidden !important;
           display: flex !important;
           flex-direction: column !important;
           justify-content: space-between !important;
-          transition: transform 0.25s ease, border-color 0.25s ease !important;
+          max-width: 100%;
+          box-sizing: border-box;
         }
-        @media (min-width: 861px) {
-          .project-page-card {
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-          }
+        .project-page-card .project-pro-media {
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 10;
+          overflow: hidden;
+          background: #090d13;
         }
-        .project-page-card:hover {
-          transform: translateY(-3px) !important;
-          border-color: rgba(198, 248, 6, 0.35) !important;
+        .project-page-card .project-pro-media img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
         }
         .project-page-link {
           display: flex !important;
@@ -184,6 +126,7 @@ export default function ProjectsPage({ currentRoute }) {
           flex: 1 1 auto !important;
           text-decoration: none !important;
           color: inherit !important;
+          min-width: 0;
         }
         .project-page-body {
           padding: 18px 20px 16px !important;
@@ -192,6 +135,11 @@ export default function ProjectsPage({ currentRoute }) {
           justify-content: space-between !important;
           flex: 1 1 auto !important;
           gap: 16px !important;
+          min-width: 0;
+        }
+        .project-page-body h3,
+        .project-page-body p {
+          word-break: break-word;
         }
         .project-page-footer {
           border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
@@ -203,7 +151,6 @@ export default function ProjectsPage({ currentRoute }) {
           gap: 8px !important;
           flex-wrap: wrap !important;
         }
-
         @media (max-width: 860px) {
           .projects-page-grid {
             display: flex !important;
@@ -232,21 +179,25 @@ export default function ProjectsPage({ currentRoute }) {
             min-width: 86% !important;
             max-width: 86% !important;
           }
+          .project-page-body {
+            padding: 15px 16px 14px !important;
+          }
+          .project-page-actions {
+            padding: 0 16px 16px !important;
+          }
+          .project-page-actions .btn {
+            width: 100%;
+            justify-content: center;
+          }
         }
       `}</style>
 
-      {!isMobile && <SmokeCursor />}
       <Navbar currentRoute={currentRoute} activeSection="#projects" />
 
       <main className="story-flow">
-        <section
-          className="s subpage-shell section-ambient-wrap"
-          aria-label="Daftar Proyek"
-        >
-          <SectionAmbient />
-
-          <div className="w" style={{ position: "relative", zIndex: 1 }}>
-            <div className="subpage-topbar">
+        <section className="s subpage-shell" aria-label="Daftar Proyek">
+          <div className="w">
+            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
               <a
                 className="btn sm"
                 href="#/projects"
