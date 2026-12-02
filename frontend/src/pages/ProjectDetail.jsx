@@ -63,7 +63,12 @@ export default function ProjectDetail({ id, currentRoute }) {
   return (
     <>
       <style>{`
-        .subpage-shell,
+        html,
+        body,
+        #root {
+          max-width: 100%;
+          overflow-x: hidden;
+        }
         .story-flow,
         .footer-isolated {
           border-top: none !important;
@@ -71,10 +76,20 @@ export default function ProjectDetail({ id, currentRoute }) {
           box-shadow: none !important;
           background: transparent !important;
         }
-        .section-ambient-wrap {
+        .subpage-shell.section-ambient-wrap {
           position: relative;
-          overflow: visible !important;
+          overflow-x: clip !important;
+          overflow-y: visible !important;
+          padding-top: 96px !important;
+          padding-bottom: 64px !important;
         }
+        @media (max-width: 860px) {
+          .subpage-shell.section-ambient-wrap {
+            padding-top: 84px !important;
+            padding-bottom: 48px !important;
+          }
+        }
+
         .section-ambient-orb {
           position: absolute;
           top: 50%;
@@ -142,9 +157,11 @@ export default function ProjectDetail({ id, currentRoute }) {
 
         .project-detail-card {
           border-radius: 20px;
-          background: rgba(13, 17, 23, 0.84);
+          background: rgba(13, 17, 23, 0.88);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          padding: 24px;
+          padding: 28px;
+          max-width: 100%;
+          box-sizing: border-box;
         }
         @media (min-width: 861px) {
           .project-detail-card {
@@ -153,14 +170,60 @@ export default function ProjectDetail({ id, currentRoute }) {
             padding: 32px;
           }
         }
+        .project-detail-media-box {
+          width: 100%;
+          max-width: 100%;
+          border-radius: 16px;
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          background: rgba(9, 13, 19, 0.95);
+          margin: 0 0 24px;
+        }
+        .project-detail-media-box img {
+          display: block;
+          width: 100%;
+          max-width: 100%;
+          height: auto;
+          max-height: 460px;
+          object-fit: cover;
+        }
+        .project-detail-title {
+          font-size: clamp(22px, 3.2vw, 34px);
+          line-height: 1.22;
+          margin: 12px 0 0;
+          word-break: break-word;
+        }
+        .project-detail-summary {
+          font-size: 15px;
+          line-height: 1.68;
+          margin: 10px 0 22px;
+          word-break: break-word;
+        }
+        .project-detail-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-bottom: 24px;
+        }
         @media (max-width: 640px) {
           .project-detail-card {
             padding: 18px 16px;
             border-radius: 16px;
           }
+          .project-detail-media-box {
+            border-radius: 12px;
+            margin-bottom: 18px;
+          }
+          .project-detail-media-box img {
+            max-height: 260px;
+          }
+          .project-detail-summary {
+            font-size: 14px;
+            margin-bottom: 18px;
+          }
           .project-detail-actions {
             flex-direction: column;
-            align-items: stretch !important;
+            align-items: stretch;
           }
           .project-detail-actions .btn {
             width: 100%;
@@ -183,7 +246,7 @@ export default function ProjectDetail({ id, currentRoute }) {
             className="w"
             style={{ maxWidth: 880, position: "relative", zIndex: 1 }}
           >
-            <div className="subpage-topbar">
+            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <a href="#/projects" className="btn sm">
                   <span
@@ -223,49 +286,36 @@ export default function ProjectDetail({ id, currentRoute }) {
               </div>
             ) : (
               <article className="project-detail-card">
-                <div style={{ marginBottom: 16 }}>
+                <div>
                   <span className="sec-kicker-pill">
                     {project.category || "Proyek & Karya"}
                   </span>
-                  <h1 className="detail-title" style={{ marginTop: 12 }}>
-                    {project.title}
-                  </h1>
+                  <h1 className="project-detail-title">{project.title}</h1>
                   {project.summary && (
-                    <p
-                      className="mu"
-                      style={{
-                        fontSize: 15.5,
-                        lineHeight: 1.7,
-                        margin: "10px 0 22px",
-                      }}
-                    >
+                    <p className="mu project-detail-summary">
                       {project.summary}
                     </p>
                   )}
                 </div>
 
                 {imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt={project.title}
-                    className="detail-media-frame"
-                    loading="eager"
-                    fetchPriority="high"
-                    decoding="async"
-                  />
+                  <div className="project-detail-media-box">
+                    <img
+                      src={imageUrl}
+                      alt={project.title}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                    />
+                  </div>
                 ) : (
                   <div
-                    className="project-pro-fallback"
-                    style={{
-                      height: 260,
-                      borderRadius: 16,
-                      border: "1px solid rgba(255,255,255,0.1)",
-                      marginBottom: 24,
-                    }}
+                    className="project-pro-fallback project-detail-media-box"
+                    style={{ height: 240 }}
                   >
                     <span
                       className="ms"
-                      style={{ fontSize: 64, color: "var(--lime)" }}
+                      style={{ fontSize: 56, color: "var(--lime)" }}
                       aria-hidden="true"
                     >
                       {project.icon || "deployed_code"}
@@ -274,15 +324,7 @@ export default function ProjectDetail({ id, currentRoute }) {
                 )}
 
                 {(project.live_url || project.repo_url) && (
-                  <div
-                    className="project-detail-actions"
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: 10,
-                      marginBottom: 24,
-                    }}
-                  >
+                  <div className="project-detail-actions">
                     {project.live_url && (
                       <a
                         href={project.live_url}
@@ -328,7 +370,12 @@ export default function ProjectDetail({ id, currentRoute }) {
                     >
                       RINGKASAN &amp; IMPLEMENTASI
                     </p>
-                    <div className="detail-prose">{project.description}</div>
+                    <div
+                      className="detail-prose"
+                      style={{ wordBreak: "break-word" }}
+                    >
+                      {project.description}
+                    </div>
                   </div>
                 )}
 

@@ -51,7 +51,12 @@ export default function CertificateDetail({ id, currentRoute }) {
   return (
     <>
       <style>{`
-        .subpage-shell,
+        html,
+        body,
+        #root {
+          max-width: 100%;
+          overflow-x: hidden;
+        }
         .story-flow,
         .footer-isolated {
           border-top: none !important;
@@ -59,10 +64,20 @@ export default function CertificateDetail({ id, currentRoute }) {
           box-shadow: none !important;
           background: transparent !important;
         }
-        .section-ambient-wrap {
+        .subpage-shell.section-ambient-wrap {
           position: relative;
-          overflow: visible !important;
+          overflow-x: clip !important;
+          overflow-y: visible !important;
+          padding-top: 96px !important;
+          padding-bottom: 64px !important;
         }
+        @media (max-width: 860px) {
+          .subpage-shell.section-ambient-wrap {
+            padding-top: 84px !important;
+            padding-bottom: 48px !important;
+          }
+        }
+
         .section-ambient-orb {
           position: absolute;
           top: 50%;
@@ -130,9 +145,11 @@ export default function CertificateDetail({ id, currentRoute }) {
 
         .cert-detail-card {
           border-radius: 20px;
-          background: rgba(13, 17, 23, 0.84);
+          background: rgba(13, 17, 23, 0.88);
           border: 1px solid rgba(255, 255, 255, 0.08);
-          padding: 24px;
+          padding: 28px;
+          max-width: 100%;
+          box-sizing: border-box;
         }
         @media (min-width: 861px) {
           .cert-detail-card {
@@ -141,14 +158,49 @@ export default function CertificateDetail({ id, currentRoute }) {
             padding: 32px;
           }
         }
+        .cert-detail-media-box {
+          width: 100%;
+          max-width: 100%;
+          border-radius: 16px;
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          background: rgba(9, 13, 19, 0.95);
+          margin: 20px 0 24px;
+        }
+        .cert-detail-media-box img {
+          display: block;
+          width: 100%;
+          max-width: 100%;
+          height: auto;
+          max-height: 480px;
+          object-fit: contain;
+        }
+        .cert-detail-title {
+          font-size: clamp(22px, 3.2vw, 34px);
+          line-height: 1.22;
+          margin: 12px 0 0;
+          word-break: break-word;
+        }
+        .cert-detail-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
         @media (max-width: 640px) {
           .cert-detail-card {
             padding: 18px 16px;
             border-radius: 16px;
           }
+          .cert-detail-media-box {
+            border-radius: 12px;
+            margin: 16px 0 18px;
+          }
+          .cert-detail-media-box img {
+            max-height: 280px;
+          }
           .cert-detail-actions {
             flex-direction: column;
-            align-items: stretch !important;
+            align-items: stretch;
           }
           .cert-detail-actions .btn {
             width: 100%;
@@ -171,7 +223,7 @@ export default function CertificateDetail({ id, currentRoute }) {
             className="w"
             style={{ maxWidth: 860, position: "relative", zIndex: 1 }}
           >
-            <div className="subpage-topbar">
+            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <a className="btn sm" href="#/certificates">
                   <span
@@ -208,19 +260,19 @@ export default function CertificateDetail({ id, currentRoute }) {
               </div>
             ) : (
               <article className="cert-detail-card">
-                <div style={{ marginBottom: 18 }}>
+                <div>
                   <span className="sec-kicker-pill">
                     {cert.issuer || "Sertifikasi"}
                   </span>
                   {cert.issued_date && (
                     <p
                       className="mono"
-                      style={{ color: "var(--lime)", margin: "12px 0 8px" }}
+                      style={{ color: "var(--lime)", margin: "12px 0 6px" }}
                     >
                       Diterbitkan {cert.issued_date}
                     </p>
                   )}
-                  <h1 className="detail-title">{cert.title}</h1>
+                  <h1 className="cert-detail-title">{cert.title}</h1>
                   {cert.credential_id && (
                     <p
                       className="mono mu"
@@ -232,22 +284,19 @@ export default function CertificateDetail({ id, currentRoute }) {
                 </div>
 
                 {imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt={cert.title}
-                    className="detail-media-frame"
-                    loading="eager"
-                    decoding="async"
-                  />
+                  <div className="cert-detail-media-box">
+                    <img
+                      src={imageUrl}
+                      alt={cert.title}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                    />
+                  </div>
                 ) : (
                   <div
-                    className="project-pro-fallback"
-                    style={{
-                      height: 240,
-                      borderRadius: 16,
-                      border: "1px solid rgba(255,255,255,0.1)",
-                      marginBottom: 24,
-                    }}
+                    className="project-pro-fallback cert-detail-media-box"
+                    style={{ height: 240 }}
                   >
                     <span
                       className="ms"
@@ -267,15 +316,17 @@ export default function CertificateDetail({ id, currentRoute }) {
                     >
                       DETAIL KOMPETENSI
                     </p>
-                    <div className="detail-prose">{cert.description}</div>
+                    <div
+                      className="detail-prose"
+                      style={{ wordBreak: "break-word" }}
+                    >
+                      {cert.description}
+                    </div>
                   </div>
                 )}
 
                 {cert.credential_url && (
-                  <div
-                    className="detail-section-block cert-detail-actions"
-                    style={{ display: "flex", gap: 12, flexWrap: "wrap" }}
-                  >
+                  <div className="detail-section-block cert-detail-actions">
                     <a
                       href={cert.credential_url}
                       target="_blank"

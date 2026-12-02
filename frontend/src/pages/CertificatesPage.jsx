@@ -60,7 +60,12 @@ export default function CertificatesPage({ currentRoute }) {
   return (
     <>
       <style>{`
-        .subpage-shell,
+        html,
+        body,
+        #root {
+          max-width: 100%;
+          overflow-x: hidden;
+        }
         .story-flow,
         .footer-isolated {
           border-top: none !important;
@@ -68,10 +73,20 @@ export default function CertificatesPage({ currentRoute }) {
           box-shadow: none !important;
           background: transparent !important;
         }
-        .section-ambient-wrap {
+        .subpage-shell.section-ambient-wrap {
           position: relative;
-          overflow: visible !important;
+          overflow-x: clip !important;
+          overflow-y: visible !important;
+          padding-top: 96px !important;
+          padding-bottom: 64px !important;
         }
+        @media (max-width: 860px) {
+          .subpage-shell.section-ambient-wrap {
+            padding-top: 84px !important;
+            padding-bottom: 48px !important;
+          }
+        }
+
         .section-ambient-orb {
           position: absolute;
           top: 50%;
@@ -142,12 +157,14 @@ export default function CertificatesPage({ currentRoute }) {
         }
         .cert-page-card {
           border-radius: 18px !important;
-          background: rgba(13, 17, 23, 0.84) !important;
+          background: rgba(13, 17, 23, 0.88) !important;
           border: 1px solid rgba(255, 255, 255, 0.08) !important;
           overflow: hidden !important;
           display: flex !important;
           flex-direction: column !important;
           justify-content: space-between !important;
+          max-width: 100%;
+          box-sizing: border-box;
           transition: transform 0.25s ease, border-color 0.25s ease !important;
         }
         @media (min-width: 861px) {
@@ -160,12 +177,26 @@ export default function CertificatesPage({ currentRoute }) {
           transform: translateY(-3px) !important;
           border-color: rgba(198, 248, 6, 0.35) !important;
         }
+        .cert-page-card .project-pro-media {
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 10;
+          overflow: hidden;
+          background: rgba(9, 13, 19, 0.95);
+        }
+        .cert-page-card .project-pro-media img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
         .cert-page-link {
           display: flex !important;
           flex-direction: column !important;
           flex: 1 1 auto !important;
           text-decoration: none !important;
           color: inherit !important;
+          min-width: 0;
         }
         .cert-page-body {
           padding: 18px 20px 16px !important;
@@ -174,6 +205,11 @@ export default function CertificatesPage({ currentRoute }) {
           justify-content: space-between !important;
           flex: 1 1 auto !important;
           gap: 14px !important;
+          min-width: 0;
+        }
+        .cert-page-body h3,
+        .cert-page-body p {
+          word-break: break-word;
         }
         .cert-page-footer {
           border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
@@ -216,6 +252,16 @@ export default function CertificatesPage({ currentRoute }) {
             min-width: 86% !important;
             max-width: 86% !important;
           }
+          .cert-page-body {
+            padding: 15px 16px 14px !important;
+          }
+          .cert-page-actions {
+            padding: 0 16px 16px !important;
+          }
+          .cert-page-actions .btn {
+            width: 100%;
+            justify-content: center;
+          }
         }
       `}</style>
 
@@ -230,7 +276,7 @@ export default function CertificatesPage({ currentRoute }) {
           <SectionAmbient />
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
-            <div className="subpage-topbar">
+            <div className="subpage-topbar" style={{ marginBottom: 18 }}>
               <a
                 className="btn sm"
                 href="#/certificates"
