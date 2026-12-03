@@ -49,10 +49,11 @@ const normalizeExperiences = (rawList) => {
     desc: item.desc || item.description || item.summary || "",
   }));
 
-  // Jika data dari API lebih sedikit dari data bawaan (misalnya hanya tambahan baru),
-  // gabungkan tanpa duplikat berdasarkan judul role + period
   const seen = new Set(
-    mapped.map((m) => `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`),
+    mapped.map(
+      (m) =>
+        `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`,
+    ),
   );
   const extras = EXPERIENCE.filter(
     (base) =>
@@ -416,11 +417,26 @@ export default function Portfolio({ currentRoute }) {
           backdrop-filter: none !important;
           -webkit-backdrop-filter: none !important;
         }
+        .hero-isolated {
+          position: relative !important;
+          overflow: hidden !important;
+        }
         .hero-isolated::before,
         .hero-isolated::after,
         .hero-isolated .hc::before,
         .hero-isolated .hc::after {
           display: none !important;
+        }
+        .hero-isolated canvas#lanyard {
+          position: absolute !important;
+          inset: 0 !important;
+          width: 100% !important;
+          height: 100% !important;
+          display: block !important;
+          opacity: 1 !important;
+          visibility: visible !important;
+          z-index: 1 !important;
+          pointer-events: auto !important;
         }
         @media (max-width: 860px) {
           .hero-isolated {
@@ -435,12 +451,11 @@ export default function Portfolio({ currentRoute }) {
           .hero-isolated .hc {
             width: 100% !important;
             max-width: 100% !important;
-            padding: 210px 20px 0 !important;
+            padding: 315px 20px 0 !important;
+            pointer-events: none !important;
           }
-          .hero-isolated canvas {
-            display: block !important;
-            opacity: 1 !important;
-            visibility: visible !important;
+          .hero-isolated .hc a,
+          .hero-isolated .hc button {
             pointer-events: auto !important;
           }
         }
@@ -915,7 +930,6 @@ export default function Portfolio({ currentRoute }) {
           />
         </div>
 
-        {/* Render di desktop maupun mobile */}
         <LanyardCanvas heroRef={heroRef} isMobile={isMobile} />
 
         <motion.div

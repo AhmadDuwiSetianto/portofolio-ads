@@ -16,11 +16,12 @@ export default function LanyardCanvas({ heroRef }) {
       canvas: cv,
       antialias: true,
       alpha: true,
+      powerPreference: "high-performance",
     });
     R.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     R.outputColorSpace = THREE.SRGBColorSpace;
     R.toneMapping = THREE.ACESFilmicToneMapping;
-    R.toneMappingExposure = 1.08;
+    R.toneMappingExposure = 1.12;
 
     const S = new THREE.Scene();
     const C = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
@@ -61,22 +62,22 @@ export default function LanyardCanvas({ heroRef }) {
 
     const envTex = tex(512, 256, (x, w, h) => {
       const bg = x.createLinearGradient(0, 0, w, h);
-      bg.addColorStop(0, "#181a24");
-      bg.addColorStop(0.35, "#3b4263");
-      bg.addColorStop(0.5, "#ffffff");
-      bg.addColorStop(0.65, "#4c3f7a");
-      bg.addColorStop(1, "#12131a");
+      bg.addColorStop(0, "#0b0f17");
+      bg.addColorStop(0.35, "#1e293b");
+      bg.addColorStop(0.5, "#ecfccb");
+      bg.addColorStop(0.65, "#1f2937");
+      bg.addColorStop(1, "#090d14");
       x.fillStyle = bg;
       x.fillRect(0, 0, w, h);
 
       x.save();
       x.translate(w * 0.5, h * 0.5);
-      x.rotate(-0.45);
+      x.rotate(-0.42);
       const beam = x.createLinearGradient(-w, 0, w, 0);
       beam.addColorStop(0, "rgba(255,255,255,0)");
-      beam.addColorStop(0.46, "rgba(147,197,253,0.45)");
-      beam.addColorStop(0.5, "rgba(255,255,255,0.95)");
-      beam.addColorStop(0.54, "rgba(196,181,253,0.45)");
+      beam.addColorStop(0.45, "rgba(132,204,22,0.38)");
+      beam.addColorStop(0.5, "rgba(255,255,255,0.92)");
+      beam.addColorStop(0.55, "rgba(198,248,6,0.42)");
       beam.addColorStop(1, "rgba(255,255,255,0)");
       x.fillStyle = beam;
       x.fillRect(-w, -h, w * 2, h * 2);
@@ -85,22 +86,44 @@ export default function LanyardCanvas({ heroRef }) {
     envTex.mapping = THREE.EquirectangularReflectionMapping;
     S.environment = envTex;
 
-    const st = tex(512, 128, (x, w, h) => {
+    // Tali / Kalung Lanyard Tema Dark Carbon + Electric Lime
+    const st = tex(640, 128, (x, w, h) => {
       const g = x.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "#4f7cff");
-      g.addColorStop(0.5, "#365ee8");
-      g.addColorStop(1, "#2546c4");
+      g.addColorStop(0, "#18202c");
+      g.addColorStop(0.5, "#0f141d");
+      g.addColorStop(1, "#18202c");
       x.fillStyle = g;
       x.fillRect(0, 0, w, h);
 
-      x.fillStyle = "rgba(255, 255, 255, 0.45)";
-      x.fillRect(0, 8, w, 3);
-      x.fillRect(0, h - 11, w, 3);
+      // Tekstur garis anyaman halus
+      x.strokeStyle = "rgba(255, 255, 255, 0.045)";
+      x.lineWidth = 2;
+      for (let i = -h; i < w + h; i += 14) {
+        x.beginPath();
+        x.moveTo(i, 0);
+        x.lineTo(i + h, h);
+        x.stroke();
+      }
 
-      x.fillStyle = "#ffffff";
-      x.font = '700 32px "Space Grotesk",sans-serif';
+      // List tepi Electric Lime menyala
+      x.fillStyle = "#c6f806";
+      x.fillRect(0, 7, w, 4);
+      x.fillRect(0, h - 11, w, 4);
+
+      // Garis dalam tipis
+      x.fillStyle = "rgba(198, 248, 6, 0.25)";
+      x.fillRect(0, 16, w, 1.5);
+      x.fillRect(0, h - 17.5, w, 1.5);
+
+      // Tipografi pada kalung
+      x.fillStyle = "#f8fafc";
+      x.font = '700 30px "Space Grotesk",sans-serif';
       x.textBaseline = "middle";
-      x.fillText("AHMAD DUWI SETIANTO  ✦", 14, h / 2 + 2);
+      x.fillText("AHMAD DUWI SETIANTO", 20, h / 2 + 2);
+
+      x.fillStyle = "#c6f806";
+      x.font = '700 30px "Space Grotesk",sans-serif';
+      x.fillText("✦  ADS", 460, h / 2 + 2);
     });
     st.wrapS = THREE.RepeatWrapping;
 
@@ -112,15 +135,16 @@ export default function LanyardCanvas({ heroRef }) {
         x.clip();
 
         const frameGrad = x.createLinearGradient(0, 0, 0, h);
-        frameGrad.addColorStop(0, "#272530");
-        frameGrad.addColorStop(1, "#18171f");
+        frameGrad.addColorStop(0, "#1a2230");
+        frameGrad.addColorStop(1, "#0d121a");
         x.fillStyle = frameGrad;
         x.fillRect(0, 0, w, h);
 
-        x.fillStyle = "#09090d";
+        // Lubang slot lanyard atas
+        x.fillStyle = "#07090e";
         rr(x, w / 2 - 58, 22, 116, 22, 11);
         x.fill();
-        x.strokeStyle = "rgba(255,255,255,0.14)";
+        x.strokeStyle = "rgba(198,248,6,0.35)";
         x.lineWidth = 2.5;
         x.stroke();
 
@@ -135,17 +159,17 @@ export default function LanyardCanvas({ heroRef }) {
         x.clip();
 
         const tileBg = x.createLinearGradient(tx, ty, tx + tw, ty + th);
-        tileBg.addColorStop(0, "#28354f");
-        tileBg.addColorStop(0.55, "#192133");
-        tileBg.addColorStop(1, "#0f131f");
+        tileBg.addColorStop(0, "#1c2838");
+        tileBg.addColorStop(0.55, "#111824");
+        tileBg.addColorStop(1, "#0a0e16");
         x.fillStyle = tileBg;
         x.fillRect(tx, ty, tw, th);
 
+        // Aksen cahaya Electric Lime & Emerald lembut
         const holoGrad = x.createLinearGradient(tx, ty, tx + tw, ty + th);
-        holoGrad.addColorStop(0, "rgba(56, 189, 248, 0.16)");
-        holoGrad.addColorStop(0.35, "rgba(168, 85, 247, 0.14)");
-        holoGrad.addColorStop(0.7, "rgba(244, 114, 182, 0.12)");
-        holoGrad.addColorStop(1, "rgba(59, 130, 246, 0.18)");
+        holoGrad.addColorStop(0, "rgba(198, 248, 6, 0.16)");
+        holoGrad.addColorStop(0.45, "rgba(16, 185, 129, 0.12)");
+        holoGrad.addColorStop(1, "rgba(132, 204, 22, 0.18)");
         x.fillStyle = holoGrad;
         x.fillRect(tx, ty, tw, th);
 
@@ -159,34 +183,52 @@ export default function LanyardCanvas({ heroRef }) {
           const dy = ty + (th - dh) * 0.25;
           x.drawImage(img, dx, dy, dw, dh);
         } else {
-          x.fillStyle = "rgba(255,255,255,0.12)";
+          x.fillStyle = "rgba(198,248,6,0.14)";
           x.font = '700 132px "Space Grotesk",sans-serif';
           x.textAlign = "center";
           x.textBaseline = "middle";
           x.fillText("ADS", tx + tw / 2, ty + th * 0.42);
         }
 
-        const scrim = x.createLinearGradient(0, ty + th * 0.46, 0, ty + th);
+        // Badge kecil pojok kanan atas foto
+        const badgeW = 168;
+        const badgeH = 38;
+        const badgeX = tx + tw - badgeW - 22;
+        const badgeY = ty + 22;
+        x.fillStyle = "rgba(10, 14, 22, 0.78)";
+        rr(x, badgeX, badgeY, badgeW, badgeH, 19);
+        x.fill();
+        x.strokeStyle = "rgba(198, 248, 6, 0.45)";
+        x.lineWidth = 1.8;
+        x.stroke();
+
+        x.fillStyle = "#c6f806";
+        x.font = '600 18px "JetBrains Mono",monospace';
+        x.textAlign = "center";
+        x.textBaseline = "middle";
+        x.fillText("ID · 2026", badgeX + badgeW / 2, badgeY + badgeH / 2 + 1);
+
+        const scrim = x.createLinearGradient(0, ty + th * 0.45, 0, ty + th);
         scrim.addColorStop(0, "rgba(0, 0, 0, 0)");
-        scrim.addColorStop(0.45, "rgba(0, 0, 0, 0.45)");
-        scrim.addColorStop(1, "rgba(0, 0, 0, 0.84)");
+        scrim.addColorStop(0.45, "rgba(6, 9, 15, 0.52)");
+        scrim.addColorStop(1, "rgba(6, 9, 15, 0.9)");
         x.fillStyle = scrim;
         x.fillRect(tx, ty, tw, th);
 
         x.textAlign = "left";
         x.textBaseline = "alphabetic";
         x.fillStyle = "#ffffff";
-        x.font = '600 38px "Space Grotesk",sans-serif';
+        x.font = '700 38px "Space Grotesk",sans-serif';
         x.fillText("Ahmad Duwi Setianto", tx + 32, ty + th - 68);
 
-        x.fillStyle = "rgba(255, 255, 255, 0.78)";
-        x.font = '400 25px "Space Grotesk",sans-serif';
-        x.fillText("Fresh Graduate Teknologi Informasi", tx + 32, ty + th - 32);
+        x.fillStyle = "#c6f806";
+        x.font = '500 24px "Space Grotesk",sans-serif';
+        x.fillText("S1 Teknologi Informasi · Web & Data", tx + 32, ty + th - 32);
 
         x.restore();
 
         rr(x, tx, ty, tw, th, tr);
-        x.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        x.strokeStyle = "rgba(198, 248, 6, 0.24)";
         x.lineWidth = 2;
         x.stroke();
 
@@ -198,7 +240,7 @@ export default function LanyardCanvas({ heroRef }) {
         x.beginPath();
         x.arc(avatarX, fy, avatarR, 0, Math.PI * 2);
         x.clip();
-        x.fillStyle = "#2f2c3a";
+        x.fillStyle = "#1c2432";
         x.fillRect(avatarX - avatarR, fy - avatarR, avatarR * 2, avatarR * 2);
         if (img && img.complete && img.naturalWidth > 0) {
           const iw = img.naturalWidth;
@@ -208,7 +250,7 @@ export default function LanyardCanvas({ heroRef }) {
           const dh = ih * scale;
           x.drawImage(img, avatarX - dw / 2, fy - dh * 0.35, dw, dh);
         } else {
-          x.fillStyle = "#e4e4e7";
+          x.fillStyle = "#c6f806";
           x.font = '700 20px "Space Grotesk",sans-serif';
           x.textAlign = "center";
           x.textBaseline = "middle";
@@ -218,59 +260,42 @@ export default function LanyardCanvas({ heroRef }) {
 
         x.beginPath();
         x.arc(avatarX, fy, avatarR, 0, Math.PI * 2);
-        x.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        x.strokeStyle = "rgba(198, 248, 6, 0.45)";
         x.lineWidth = 2;
         x.stroke();
 
         x.textAlign = "left";
         x.textBaseline = "alphabetic";
         x.fillStyle = "#f4f4f5";
-        x.font = '600 25px "Space Grotesk",sans-serif';
-        x.fillText("setiantoahmad02@gmail.com", 116, fy - 4);
+        x.font = '600 23px "Space Grotesk",sans-serif';
+        x.fillText("setiantoahamad02@gmail.com", 114, fy - 4);
 
-        x.fillStyle = "#22c55e";
+        x.fillStyle = "#c6f806";
         x.beginPath();
-        x.arc(123, fy + 21, 6, 0, Math.PI * 2);
+        x.arc(121, fy + 21, 6, 0, Math.PI * 2);
         x.fill();
 
-        x.fillStyle = "rgba(244, 244, 245, 0.62)";
-        x.font = '400 21px "Space Grotesk",sans-serif';
-        x.fillText("Available for work", 138, fy + 28);
+        x.fillStyle = "rgba(244, 244, 245, 0.72)";
+        x.font = '400 20px "Space Grotesk",sans-serif';
+        x.fillText("Siap Bekerja", 136, fy + 27);
 
-        const btnW = 166;
-        const btnH = 62;
-        const btnX = w - 28 - btnW;
+        const btnW = 158;
+        const btnH = 58;
+        const btnX = w - 26 - btnW;
         const btnY = fy - btnH / 2;
 
-        const btnGrad = x.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
-        btnGrad.addColorStop(0, "#3a3646");
-        btnGrad.addColorStop(1, "#272430");
-        x.fillStyle = btnGrad;
+        x.fillStyle = "#c6f806";
         rr(x, btnX, btnY, btnW, btnH, 18);
         x.fill();
 
-        x.strokeStyle = "rgba(255, 255, 255, 0.12)";
-        x.lineWidth = 2;
-        x.stroke();
-
-        const ix = btnX + 26;
-        const iy = fy - 8;
-        x.strokeStyle = "#f4f4f5";
-        x.lineWidth = 2.4;
-        x.strokeRect(ix, iy, 22, 16);
-        x.beginPath();
-        x.moveTo(ix, iy);
-        x.lineTo(ix + 11, iy + 9);
-        x.lineTo(ix + 22, iy);
-        x.stroke();
-
-        x.fillStyle = "#f4f4f5";
-        x.font = '600 23px "Space Grotesk",sans-serif';
+        x.fillStyle = "#0b0f17";
+        x.font = '700 22px "Space Grotesk",sans-serif';
+        x.textAlign = "center";
         x.textBaseline = "middle";
-        x.fillText("Contact", ix + 32, fy + 1);
+        x.fillText("Portofolio", btnX + btnW / 2, fy + 1);
 
         rr(x, 1, 1, w - 2, h - 2, 45);
-        x.strokeStyle = "rgba(255, 255, 255, 0.16)";
+        x.strokeStyle = "rgba(198, 248, 6, 0.28)";
         x.lineWidth = 2.5;
         x.stroke();
 
@@ -285,19 +310,19 @@ export default function LanyardCanvas({ heroRef }) {
       x.clip();
 
       const bg = x.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#23212c");
-      bg.addColorStop(1, "#14131a");
+      bg.addColorStop(0, "#171e2b");
+      bg.addColorStop(1, "#0b0f17");
       x.fillStyle = bg;
       x.fillRect(0, 0, w, h);
 
-      x.fillStyle = "#09090d";
+      x.fillStyle = "#07090e";
       rr(x, w / 2 - 58, 22, 116, 22, 11);
       x.fill();
-      x.strokeStyle = "rgba(255,255,255,0.14)";
+      x.strokeStyle = "rgba(198,248,6,0.35)";
       x.lineWidth = 2.5;
       x.stroke();
 
-      x.strokeStyle = "rgba(255,255,255,0.04)";
+      x.strokeStyle = "rgba(198,248,6,0.06)";
       x.lineWidth = 2;
       for (let i = 40; i < w; i += 44) {
         x.beginPath();
@@ -312,17 +337,17 @@ export default function LanyardCanvas({ heroRef }) {
         x.stroke();
       }
 
-      x.fillStyle = "#f4f4f5";
+      x.fillStyle = "#c6f806";
       x.textAlign = "center";
       x.font = '700 176px "Space Grotesk",sans-serif';
       x.fillText("ADS", w / 2, h / 2 + 44);
 
-      x.fillStyle = "rgba(244,244,245,0.55)";
+      x.fillStyle = "rgba(244,244,245,0.68)";
       x.font = '500 22px "JetBrains Mono",monospace';
-      x.fillText("YOGYAKARTA · UTC+7", w / 2, h - 74);
+      x.fillText("PEKALONGAN · UTC+7", w / 2, h - 74);
 
       rr(x, 1, 1, w - 2, h - 2, 45);
-      x.strokeStyle = "rgba(255, 255, 255, 0.14)";
+      x.strokeStyle = "rgba(198, 248, 6, 0.25)";
       x.lineWidth = 2.5;
       x.stroke();
       x.restore();
@@ -331,33 +356,37 @@ export default function LanyardCanvas({ heroRef }) {
     const strapM = new THREE.MeshStandardMaterial({
       map: st,
       side: THREE.DoubleSide,
-      roughness: 0.45,
-      metalness: 0.05,
+      roughness: 0.52,
+      metalness: 0.08,
     });
     const strapL = new THREE.MeshStandardMaterial({
       map: st,
       side: THREE.DoubleSide,
-      roughness: 0.45,
-      metalness: 0.05,
+      roughness: 0.52,
+      metalness: 0.08,
       depthFunc: THREE.AlwaysDepth,
     });
-    S.add(new THREE.AmbientLight(0xffffff, 1.45));
-    const dl = new THREE.DirectionalLight(0xffffff, 1.1);
+    S.add(new THREE.AmbientLight(0xffffff, 1.55));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.15);
     dl.position.set(-2, 3, 5);
     S.add(dl);
+
+    const rimLight = new THREE.DirectionalLight(0xc6f806, 0.45);
+    rimLight.position.set(3, -1, 3);
+    S.add(rimLight);
 
     const frontM = new THREE.MeshPhysicalMaterial({
       map: frontTex,
       transparent: true,
       alphaTest: 0.02,
-      roughness: 0.28,
+      roughness: 0.26,
       metalness: 0.06,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.16,
-      iridescence: 0.72,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.14,
+      iridescence: 0.68,
       iridescenceIOR: 1.45,
       iridescenceThicknessRange: [180, 520],
-      envMapIntensity: 0.75,
+      envMapIntensity: 0.8,
     });
 
     const backM = new THREE.MeshPhysicalMaterial({
@@ -365,12 +394,12 @@ export default function LanyardCanvas({ heroRef }) {
       transparent: true,
       alphaTest: 0.02,
       side: THREE.BackSide,
-      roughness: 0.35,
+      roughness: 0.34,
       metalness: 0.08,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.22,
-      iridescence: 0.45,
-      envMapIntensity: 0.6,
+      clearcoat: 0.68,
+      clearcoatRoughness: 0.2,
+      iridescence: 0.4,
+      envMapIntensity: 0.65,
     });
 
     if (PHOTO_URL) {
@@ -411,15 +440,15 @@ export default function LanyardCanvas({ heroRef }) {
     const metal = new THREE.MeshBasicMaterial({
       map: tex(8, 64, (x, w, h) => {
         const g = x.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "#f4f6fb");
-        g.addColorStop(0.5, "#c9cdd8");
-        g.addColorStop(1, "#6f7486");
+        g.addColorStop(0, "#d4d8e2");
+        g.addColorStop(0.5, "#64748b");
+        g.addColorStop(1, "#1e293b");
         x.fillStyle = g;
         x.fillRect(0, 0, w, h);
       }),
     });
     const crimp = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.12, 0.07),
+      new THREE.BoxGeometry(0.36, 0.13, 0.08),
       metal,
     );
     crimp.position.y = 0.01;
@@ -435,7 +464,7 @@ export default function LanyardCanvas({ heroRef }) {
     card.add(b);
     const core = new THREE.Mesh(
       new THREE.BoxGeometry(CW - 0.08, CH - 0.08, 0.014),
-      new THREE.MeshBasicMaterial({ color: 0x16151c }),
+      new THREE.MeshBasicMaterial({ color: 0x0f141e }),
     );
     core.position.set(0, cy0, 0);
     card.add(core);
@@ -449,15 +478,18 @@ export default function LanyardCanvas({ heroRef }) {
     const DROP_DURATION = 1.05;
 
     const layout = () => {
-      const w = hero.clientWidth,
-        h = hero.clientHeight,
-        wide = w >= 1024;
+      const w = Math.max(hero.clientWidth, 320);
+      const h = Math.max(hero.clientHeight, 560);
+      const wide = w >= 1024;
+      const mobileScreen = w <= 860;
+
       R.setSize(w, h, false);
       C.aspect = w / h;
-      C.position.z = wide ? 7.6 : 10.6;
+      C.position.z = wide ? 7.6 : mobileScreen ? 11.4 : 9.8;
       C.updateProjectionMatrix();
-      const hh = Math.tan((17.5 * Math.PI) / 180) * C.position.z,
-        hw = hh * C.aspect;
+
+      const hh = Math.tan((17.5 * Math.PI) / 180) * C.position.z;
+      const hw = hh * C.aspect;
       const padPx =
         parseFloat(
           getComputedStyle(document.documentElement).getPropertyValue(
@@ -466,9 +498,10 @@ export default function LanyardCanvas({ heroRef }) {
         ) || 24;
       const rightEdge = Math.max(0.25, 1 - (padPx * 2) / w);
 
+      // Pada mobile: tempatkan tepat di bagian atas tengah layar agar tidak tertutup teks bawah
       targetAnchor.set(
         wide ? hw * (rightEdge * 0.56) : 0,
-        wide ? hh + 0.3 : hh + 0.65,
+        wide ? hh + 0.3 : mobileScreen ? hh + 0.25 : hh + 0.4,
         0,
       );
 
@@ -714,6 +747,16 @@ export default function LanyardCanvas({ heroRef }) {
       id="lanyard"
       ref={canvasRef}
       aria-label="Interactive lanyard badge"
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        display: "block",
+        zIndex: 1,
+        pointerEvents: "auto",
+        touchAction: "pan-y",
+      }}
     />
   );
 }

@@ -112,14 +112,25 @@ export default function Navbar({
     tryScroll();
   };
 
+  const goToRoute = (routeHash) => {
+    if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+    if (rafScrollRef.current) cancelAnimationFrame(rafScrollRef.current);
+    setLockedTarget(null);
+
+    if (window.location.hash !== routeHash) {
+      window.location.hash = routeHash;
+    } else {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   const navigateItem = (item) => {
     setMenuOpen(false);
     if (!item) return;
 
     if (item.type === "route") {
-      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
-      setLockedTarget(null);
-      window.location.hash = item.href;
+      goToRoute(item.href);
       return;
     }
 
@@ -145,13 +156,15 @@ export default function Navbar({
   };
 
   const getCurrentValue = () => {
-    if (currentRoute.startsWith("#/certificates")) return "#/certificates";
-    if (currentRoute.startsWith("#/projects")) return "#/projects";
-    if (currentRoute.startsWith("#/experience")) return "#/experience";
+    const activeHash = window.location.hash || currentRoute || "#/";
+
+    if (activeHash.startsWith("#/certificates")) return "#/certificates";
+    if (activeHash.startsWith("#/projects")) return "#/projects";
+    if (activeHash.startsWith("#/experience")) return "#/experience";
 
     if (lockedTarget) return lockedTarget;
 
-    if (currentRoute === "" || currentRoute === "#/") {
+    if (activeHash === "" || activeHash === "#/") {
       if (activeSection === "#certificates") return "#/certificates";
       if (activeSection === "#projects") return "#/projects";
       if (activeSection === "#experience") return "#/experience";
@@ -200,7 +213,11 @@ export default function Navbar({
             value={currentVal}
             onChange={(val) => {
               const found = NAV_ITEMS.find((it) => it.href === val);
-              navigateItem(found);
+              if (found) {
+                navigateItem(found);
+              } else if (val && val.startsWith("#/")) {
+                goToRoute(val);
+              }
             }}
             chipColor={isDark ? "#131a27" : "#ffffff"}
             activeColor="#c6f806"

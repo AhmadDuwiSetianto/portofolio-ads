@@ -4,6 +4,27 @@ import Navbar from "../components/Navbar";
 import { extractMediaUrl } from "../utils/media";
 import "../electric-cloud-theme.css";
 
+const CERT_CACHE_KEY = "ads_admin_cache_certs_v1";
+
+const readCachedCertById = (id) => {
+  try {
+    const raw = sessionStorage.getItem(CERT_CACHE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return null;
+    return list.find((item) => String(item.id) === String(id)) || null;
+  } catch {
+    return null;
+  }
+};
+
+const extractRows = (res) => {
+  if (!res) return [];
+  if (Array.isArray(res.data?.data?.data)) return res.data.data.data;
+  if (Array.isArray(res.data?.data)) return res.data.data;
+  if (Array.isArray(res.data)) return res.data;
+  return [];
+};
+
 const resolveDescription = (item) => {
   if (!item || typeof item !== "object") return "";
   const candidates = [
@@ -33,7 +54,7 @@ const stripHtmlIfNeeded = (text) => {
 };
 
 export default function CertificateDetail({ id, currentRoute }) {
-  const [cert, setCert] = useState(null);
+  const [cert, setCert] = useState(() => readCachedCertById(id));
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -42,6 +63,7 @@ export default function CertificateDetail({ id, currentRoute }) {
     setLoading(true);
 
     let active = true;
+    const cachedItem = readCachedCertById(id);
 
     const loadCertificate = async () => {
       try {
@@ -55,49 +77,66 @@ export default function CertificateDetail({ id, currentRoute }) {
 
         if (Array.isArray(data)) {
           data =
-            data.find((item) => String(item.id) === String(id)) || data[0] || null;
+            data.find((item) => String(item.id) === String(id)) ||
+            data[0] ||
+            null;
         }
 
         // Jika deskripsi kosong di endpoint detail, cek dari endpoint list /certificates
         if (data && !resolveDescription(data)) {
           try {
             const listRes = await api.get("/certificates");
-            const list = Array.isArray(listRes.data?.data)
-              ? listRes.data.data
-              : Array.isArray(listRes.data)
-                ? listRes.data
-                : [];
+            const list = extractRows(listRes);
             const found = list.find((item) => String(item.id) === String(id));
             if (found) {
-              data = { ...found, ...data, ...(!resolveDescription(data) ? { description: resolveDescription(found) } : {}) };
+              data = {
+                ...found,
+                ...data,
+                ...(!resolveDescription(data)
+                  ? { description: resolveDescription(found) }
+                  : {}),
+              };
             }
           } catch {
             // abaikan jika endpoint list gagal
           }
         }
 
+        // Jika masih kosong, gabungkan deskripsi dari cache sesi admin
+        if (data && !resolveDescription(data) && cachedItem) {
+          const cachedDesc = resolveDescription(cachedItem);
+          if (cachedDesc) {
+            data = { ...data, description: cachedDesc };
+          }
+        }
+
         if (!active) return;
-        setCert(data);
-        if (data?.title) {
-          document.title = `${data.title} — Ahmad Duwi Setianto`;
+        const finalData = data || cachedItem;
+        setCert(finalData);
+        if (finalData?.title) {
+          document.title = `${finalData.title} — Ahmad Duwi Setianto`;
         }
       } catch {
         try {
           const listRes = await api.get("/certificates");
-          const list = Array.isArray(listRes.data?.data)
-            ? listRes.data.data
-            : Array.isArray(listRes.data)
-              ? listRes.data
-              : [];
-          const found = list.find((item) => String(item.id) === String(id)) || null;
+          const list = extractRows(listRes);
+          const found =
+            list.find((item) => String(item.id) === String(id)) || null;
+          let finalData = found || cachedItem;
+          if (finalData && !resolveDescription(finalData) && cachedItem) {
+            const cachedDesc = resolveDescription(cachedItem);
+            if (cachedDesc) {
+              finalData = { ...finalData, description: cachedDesc };
+            }
+          }
           if (!active) return;
-          setCert(found);
-          if (found?.title) {
-            document.title = `${found.title} — Ahmad Duwi Setianto`;
+          setCert(finalData);
+          if (finalData?.title) {
+            document.title = `${finalData.title} — Ahmad Duwi Setianto`;
           }
         } catch {
           if (!active) return;
-          setCert(null);
+          setCert(cachedItem);
         }
       } finally {
         if (active) setLoading(false);
@@ -239,7 +278,7 @@ export default function CertificateDetail({ id, currentRoute }) {
               </a>
             </div>
 
-            {loading ? (
+            {loading && !cert ? (
               <p className="mono mu" style={{ textAlign: "center" }}>
                 Memuat detail sertifikat...
               </p>
