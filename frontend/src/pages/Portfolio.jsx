@@ -42,7 +42,8 @@ const normalizeExperiences = (rawList) => {
   const mapped = rawList.map((item, idx) => ({
     id: item.id ?? `api-exp-${idx}`,
     period: item.period || item.year || item.duration || "Periode",
-    role: item.role || item.title || item.position || "Pengalaman & Pendidikan",
+    role:
+      item.role || item.title || item.position || "Pengalaman & Pendidikan",
     place:
       item.place || item.institution || item.company || item.location || "",
     desc: item.desc || item.description || item.summary || "",
@@ -50,7 +51,8 @@ const normalizeExperiences = (rawList) => {
 
   const seen = new Set(
     mapped.map(
-      (m) => `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`,
+      (m) =>
+        `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`,
     ),
   );
   const extras = EXPERIENCE.filter(
@@ -75,7 +77,9 @@ export default function Portfolio({ currentRoute }) {
   const [activeSection, setActiveSection] = useState("#hero");
   const [copied, setTersalin] = useState(false);
 
-  const [themeMode, setThemeMode] = useState("dark");
+  const [themeMode, setThemeMode] = useState(
+    () => localStorage.getItem("theme") || "dark",
+  );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
 
   useEffect(() => {
@@ -131,14 +135,37 @@ export default function Portfolio({ currentRoute }) {
     const description =
       "Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan (IPK 3,66) dengan pengalaman dalam pengembangan aplikasi web, pengelolaan dokumen, pengolahan data, dan administrasi.";
     const canonicalUrl = "https://ahmad-duwi-setianto.vercel.app/";
+    const ogImage = `${canonicalUrl}images/karikatur-profil.webp`;
 
+    document.documentElement.lang = "id";
     document.title = title;
     upsertMeta("name", "description", description);
-    upsertMeta("name", "robots", "index, follow");
+    upsertMeta(
+      "name",
+      "keywords",
+      "Ahmad Duwi Setianto, Portofolio IT, Web Developer, Laravel, React, Administrasi, Pengolahan Data, Pekalongan, ITSNU Pekalongan",
+    );
+    upsertMeta("name", "author", "Ahmad Duwi Setianto");
+    upsertMeta("name", "robots", "index, follow, max-image-preview:large");
+    upsertMeta(
+      "name",
+      "theme-color",
+      themeMode === "light" ? "#f8fafc" : "#070a0f",
+    );
+
+    upsertMeta("property", "og:locale", "id_ID");
+    upsertMeta("property", "og:site_name", "Portofolio Ahmad Duwi Setianto");
     upsertMeta("property", "og:title", title);
     upsertMeta("property", "og:description", description);
     upsertMeta("property", "og:type", "website");
     upsertMeta("property", "og:url", canonicalUrl);
+    upsertMeta("property", "og:image", ogImage);
+    upsertMeta("property", "og:image:alt", "Ahmad Duwi Setianto");
+
+    upsertMeta("name", "twitter:card", "summary_large_image");
+    upsertMeta("name", "twitter:title", title);
+    upsertMeta("name", "twitter:description", description);
+    upsertMeta("name", "twitter:image", ogImage);
 
     let canonicalLink = document.querySelector('link[rel="canonical"]');
     if (!canonicalLink) {
@@ -147,7 +174,38 @@ export default function Portfolio({ currentRoute }) {
       document.head.appendChild(canonicalLink);
     }
     canonicalLink.setAttribute("href", canonicalUrl);
-  }, []);
+
+    const schemaId = "person-jsonld-schema";
+    let schemaScript = document.getElementById(schemaId);
+    if (!schemaScript) {
+      schemaScript = document.createElement("script");
+      schemaScript.id = schemaId;
+      schemaScript.type = "application/ld+json";
+      document.head.appendChild(schemaScript);
+    }
+    schemaScript.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Person",
+      name: "Ahmad Duwi Setianto",
+      url: canonicalUrl,
+      image: ogImage,
+      jobTitle: "IT & Web Developer / Administrasi",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Pekalongan",
+        addressRegion: "Jawa Tengah",
+        addressCountry: "ID",
+      },
+      alumniOf: {
+        "@type": "CollegeOrUniversity",
+        name: "ITSNU Pekalongan",
+      },
+      sameAs: [
+        "https://www.linkedin.com/in/ahmad-duwi-setianto-47970228b/",
+        "https://github.com/AhmadDuwiSetianto",
+      ],
+    });
+  }, [themeMode]);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
@@ -383,6 +441,8 @@ export default function Portfolio({ currentRoute }) {
                   src={logoUrl}
                   alt={`Logo ${skill.name}`}
                   className="skill-logo-img"
+                  width="46"
+                  height="46"
                   loading="lazy"
                   decoding="async"
                 />
@@ -444,7 +504,8 @@ export default function Portfolio({ currentRoute }) {
           .hero-isolated {
             padding-left: 0 !important;
             padding-right: 0 !important;
-            min-height: 100svh !important;
+            height: 100svh !important;
+            min-height: 680px !important;
             display: flex !important;
             flex-direction: column !important;
             justify-content: flex-end !important;
@@ -512,8 +573,66 @@ export default function Portfolio({ currentRoute }) {
           display: none !important;
         }
 
+        /* Performance: isolate paint for below-the-fold sections */
+        .sec-skills,
+        .sec-certs,
+        .sec-projects,
+        .sec-experience,
+        .sec-contact {
+          content-visibility: auto;
+          contain-intrinsic-size: 1px 520px;
+        }
+
         #experience {
           scroll-margin-top: 84px;
+        }
+
+        /* About Meta Grid: selalu 3 kolom sejajar di desktop maupun mobile */
+        .about-meta-grid {
+          display: grid !important;
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          gap: 12px !important;
+          align-items: stretch !important;
+        }
+        .about-meta-item {
+          min-width: 0 !important;
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: center !important;
+        }
+        .about-meta-label {
+          font-size: 11.5px !important;
+          line-height: 1.3 !important;
+        }
+        .about-meta-val {
+          font-size: 14px !important;
+          line-height: 1.35 !important;
+          word-break: break-word !important;
+        }
+        @media (max-width: 640px) {
+          .about-meta-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 8px !important;
+          }
+          .about-meta-item {
+            padding: 10px 8px !important;
+            border-radius: 12px !important;
+          }
+          .about-meta-label {
+            font-size: 10px !important;
+          }
+          .about-meta-val {
+            font-size: 11.5px !important;
+            line-height: 1.3 !important;
+          }
+        }
+
+        /* Section Bottom Action Button */
+        .sec-bottom-action {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          margin-top: 24px;
         }
 
         .section-ambient-wrap {
@@ -882,6 +1001,83 @@ export default function Portfolio({ currentRoute }) {
             max-width: 85% !important;
           }
         }
+
+        /* =========================================================
+           LIGHT MODE OVERRIDES (Mode Terang)
+           ========================================================= */
+        html[data-theme="light"] .skills-h-scroll .skill-clean-card,
+        html[data-theme="light"] .project-pro-card,
+        html[data-theme="light"] .exp-pro-card {
+          background: rgba(255, 255, 255, 0.92) !important;
+          border: 1px solid rgba(15, 23, 42, 0.1) !important;
+          box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06) !important;
+          color: #0f172a !important;
+        }
+        html[data-theme="light"] .skills-h-scroll .skill-clean-card:hover,
+        html[data-theme="light"] .project-pro-card:hover,
+        html[data-theme="light"] .exp-pro-card:hover {
+          border-color: rgba(101, 163, 13, 0.55) !important;
+          box-shadow: 0 14px 32px rgba(101, 163, 13, 0.12) !important;
+        }
+        html[data-theme="light"] .skills-h-scroll {
+          scrollbar-color: rgba(101, 163, 13, 0.45) rgba(15, 23, 42, 0.06) !important;
+        }
+        html[data-theme="light"] .exp-cards-grid--scroll {
+          scrollbar-color: rgba(101, 163, 13, 0.45) rgba(15, 23, 42, 0.06) !important;
+        }
+        html[data-theme="light"] .skills-scroll-hint {
+          color: #475569 !important;
+        }
+        html[data-theme="light"] .project-pro-title,
+        html[data-theme="light"] .exp-pro-role,
+        html[data-theme="light"] .skills-h-scroll .skill-clean-body h4,
+        html[data-theme="light"] .about-lead,
+        html[data-theme="light"] .about-meta-val {
+          color: #0f172a !important;
+        }
+        html[data-theme="light"] .project-pro-desc,
+        html[data-theme="light"] .exp-pro-desc,
+        html[data-theme="light"] .about-paragraph,
+        html[data-theme="light"] .mu {
+          color: #475569 !important;
+        }
+        html[data-theme="light"] .project-pro-footer {
+          border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+        }
+        html[data-theme="light"] .project-pro-status-row span:last-child,
+        html[data-theme="light"] .h2-lime,
+        html[data-theme="light"] .accent-word {
+          color: #4d7c0f !important;
+          text-shadow: none !important;
+        }
+        html[data-theme="light"] .contact-cell {
+          background: rgba(255, 255, 255, 0.92) !important;
+          border: 1px solid rgba(15, 23, 42, 0.1) !important;
+          box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05) !important;
+        }
+        html[data-theme="light"] .contact-cell p {
+          color: #0f172a !important;
+        }
+        html[data-theme="light"] .about-meta-item {
+          background: rgba(255, 255, 255, 0.9) !important;
+          border: 1px solid rgba(15, 23, 42, 0.1) !important;
+        }
+        html[data-theme="light"] .section-ambient-orb-left {
+          background: radial-gradient(
+            circle,
+            rgba(132, 204, 22, 0.14) 0%,
+            rgba(198, 248, 6, 0.04) 45%,
+            transparent 74%
+          );
+        }
+        html[data-theme="light"] .section-ambient-orb-right {
+          background: radial-gradient(
+            circle,
+            rgba(16, 185, 129, 0.12) 0%,
+            rgba(132, 204, 22, 0.05) 46%,
+            transparent 75%
+          );
+        }
       `}</style>
 
       {!isMobile && <SmokeCursor />}
@@ -927,8 +1123,8 @@ export default function Portfolio({ currentRoute }) {
             mouseStrength={0.9}
             intro={false}
             fade={0}
-            opacity={0.55}
-            lightMode={false}
+            opacity={themeMode === "light" ? 0.38 : 0.55}
+            lightMode={themeMode === "light"}
           />
         </div>
 
@@ -1032,6 +1228,8 @@ export default function Portfolio({ currentRoute }) {
                     src="/images/karikatur-profil.webp"
                     alt="Ilustrasi Ahmad Duwi Setianto berseragam ITSNU Pekalongan"
                     className="about-character-img"
+                    width="380"
+                    height="460"
                     loading="eager"
                     fetchPriority="high"
                     decoding="async"
@@ -1212,15 +1410,6 @@ export default function Portfolio({ currentRoute }) {
                 bagian dari perjalanan pendidikan serta pengembangan kemampuan
                 profesional saya.
               </p>
-              <div className="sec-header-action">
-                <a
-                  className="btn sm"
-                  href="#/certificates"
-                  aria-label="Lihat semua sertifikat"
-                >
-                  <span>Lihat Semua</span>
-                </a>
-              </div>
             </div>
 
             {concaveCertItems.length === 0 ? (
@@ -1238,6 +1427,23 @@ export default function Portfolio({ currentRoute }) {
                 }}
               />
             )}
+
+            <div className="sec-bottom-action" data-aos="fade-up">
+              <a
+                className="btn sm"
+                href="#/certificates"
+                aria-label="Lihat semua sertifikat"
+              >
+                <span>Lihat Semua</span>
+                <span
+                  className="ms"
+                  style={{ fontSize: 16 }}
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </a>
+            </div>
           </div>
         </section>
 
@@ -1259,15 +1465,6 @@ export default function Portfolio({ currentRoute }) {
                 informasi, pengembangan sistem, serta pemecahan kebutuhan
                 operasional.
               </p>
-              <div className="sec-header-action">
-                <a
-                  className="btn sm"
-                  href="#/projects"
-                  aria-label="Lihat semua proyek"
-                >
-                  <span>Semua Proyek</span>
-                </a>
-              </div>
             </div>
 
             {projectsLoading ? (
@@ -1298,6 +1495,8 @@ export default function Portfolio({ currentRoute }) {
                         <img
                           src={proj.image}
                           alt={proj.alt}
+                          width="640"
+                          height="360"
                           loading="lazy"
                           decoding="async"
                         />
@@ -1392,6 +1591,23 @@ export default function Portfolio({ currentRoute }) {
                 ))}
               </div>
             )}
+
+            <div className="sec-bottom-action" data-aos="fade-up">
+              <a
+                className="btn sm"
+                href="#/projects"
+                aria-label="Lihat semua proyek"
+              >
+                <span>Semua Proyek</span>
+                <span
+                  className="ms"
+                  style={{ fontSize: 16 }}
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </a>
+            </div>
           </div>
         </section>
 
@@ -1412,15 +1628,6 @@ export default function Portfolio({ currentRoute }) {
                 serta pemahaman saya dalam bidang teknologi informasi dan
                 pekerjaan profesional.
               </p>
-              <div className="sec-header-action">
-                <a
-                  className="btn sm"
-                  href="#/experience"
-                  aria-label="Lihat semua riwayat"
-                >
-                  <span>Lihat Semua</span>
-                </a>
-              </div>
             </div>
 
             {experiences.length > 3 && (
@@ -1474,6 +1681,23 @@ export default function Portfolio({ currentRoute }) {
                 </article>
               ))}
             </div>
+
+            <div className="sec-bottom-action" data-aos="fade-up">
+              <a
+                className="btn sm"
+                href="#/experience"
+                aria-label="Lihat semua riwayat"
+              >
+                <span>Lihat Semua</span>
+                <span
+                  className="ms"
+                  style={{ fontSize: 16 }}
+                  aria-hidden="true"
+                >
+                  arrow_forward
+                </span>
+              </a>
+            </div>
           </div>
         </section>
 
@@ -1512,7 +1736,7 @@ export default function Portfolio({ currentRoute }) {
                       fontWeight: 500,
                       margin: "8px 0 0",
                       fontSize: 14.5,
-                      color: "#ffffff",
+                      color: "var(--tx, #ffffff)",
                     }}
                   >
                     setiantoahamad02@gmail.com
@@ -1546,7 +1770,7 @@ export default function Portfolio({ currentRoute }) {
                       fontWeight: 500,
                       margin: "8px 0 0",
                       fontSize: 14.5,
-                      color: "#ffffff",
+                      color: "var(--tx, #ffffff)",
                     }}
                   >
                     0856-4063-6177
@@ -1587,7 +1811,7 @@ export default function Portfolio({ currentRoute }) {
                       fontWeight: 500,
                       margin: "8px 0 0",
                       fontSize: 14.5,
-                      color: "#ffffff",
+                      color: "var(--tx, #ffffff)",
                     }}
                   >
                     /in/ahmad-duwi-setianto
@@ -1617,7 +1841,7 @@ export default function Portfolio({ currentRoute }) {
                       fontWeight: 500,
                       margin: "8px 0 0",
                       fontSize: 14.5,
-                      color: "#ffffff",
+                      color: "var(--tx, #ffffff)",
                     }}
                   >
                     @AhmadDuwiSetianto
