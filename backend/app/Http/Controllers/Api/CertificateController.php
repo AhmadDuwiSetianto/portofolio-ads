@@ -100,6 +100,7 @@ class CertificateController extends Controller
             'issued_date' => ['required', 'date'],
             'credential_id' => ['nullable', 'string', 'max:100'],
             'credential_url' => ['nullable', 'url', 'max:255'],
+            'description' => ['nullable', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
 
@@ -127,6 +128,7 @@ class CertificateController extends Controller
             'issued_date' => ['sometimes', 'required', 'date'],
             'credential_id' => ['nullable', 'string', 'max:100'],
             'credential_url' => ['nullable', 'url', 'max:255'],
+            'description' => ['nullable', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ]);
 

@@ -13,6 +13,7 @@ class Certificate extends Model
         'issued_date',
         'credential_id',
         'credential_url',
+        'description',
         'image_path',
     ];
 

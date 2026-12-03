@@ -5,6 +5,7 @@ import ProjectsPage from "./pages/ProjectsPage";
 import ProjectDetail from "./pages/ProjectDetail";
 import CertificatesPage from "./pages/CertificatesPage";
 import CertificateDetail from "./pages/CertificateDetail";
+import ExperiencePage from "./pages/ExperiencePage";
 
 export default function App() {
   const [route, setRoute] = useState(() => window.location.hash || "#/");
@@ -35,6 +36,10 @@ export default function App() {
   const certMatch = route.match(/^#\/certificates\/(\d+)$/);
   if (certMatch) {
     return <CertificateDetail id={certMatch[1]} currentRoute={route} />;
+  }
+
+  if (route === "#/experience") {
+    return <ExperiencePage currentRoute={route} />;
   }
 
   return <Portfolio currentRoute={route} />;
