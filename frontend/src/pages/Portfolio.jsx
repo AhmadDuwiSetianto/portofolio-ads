@@ -43,8 +43,7 @@ const normalizeExperiences = (rawList) => {
   const mapped = rawList.map((item, idx) => ({
     id: item.id ?? `api-exp-${idx}`,
     period: item.period || item.year || item.duration || "Periode",
-    role:
-      item.role || item.title || item.position || "Pengalaman & Pendidikan",
+    role: item.role || item.title || item.position || "Pengalaman & Pendidikan",
     place:
       item.place || item.institution || item.company || item.location || "",
     desc: item.desc || item.description || item.summary || "",
@@ -52,8 +51,7 @@ const normalizeExperiences = (rawList) => {
 
   const seen = new Set(
     mapped.map(
-      (m) =>
-        `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`,
+      (m) => `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`,
     ),
   );
   const extras = EXPERIENCE.filter(
@@ -78,15 +76,12 @@ export default function Portfolio({ currentRoute }) {
   const [activeSection, setActiveSection] = useState("#hero");
   const [copied, setTersalin] = useState(false);
 
-  const [themeMode, setThemeMode] = useState(
-    () => localStorage.getItem("theme") || "dark",
-  );
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", themeMode);
-    localStorage.setItem("theme", themeMode);
-  }, [themeMode]);
+    document.documentElement.setAttribute("data-theme", "dark");
+    localStorage.setItem("theme", "dark");
+  }, []);
 
   const { scrollYProgress } = useScroll();
   const smoothScrollProgress = useSpring(scrollYProgress, {
@@ -148,11 +143,7 @@ export default function Portfolio({ currentRoute }) {
     );
     upsertMeta("name", "author", "Ahmad Duwi Setianto");
     upsertMeta("name", "robots", "index, follow, max-image-preview:large");
-    upsertMeta(
-      "name",
-      "theme-color",
-      themeMode === "light" ? "#f8fafc" : "#070a0f",
-    );
+    upsertMeta("name", "theme-color", "#070a0f");
 
     upsertMeta("property", "og:locale", "id_ID");
     upsertMeta("property", "og:site_name", "Portofolio Ahmad Duwi Setianto");
@@ -206,7 +197,7 @@ export default function Portfolio({ currentRoute }) {
         "https://github.com/AhmadDuwiSetianto",
       ],
     });
-  }, [themeMode]);
+  }, []);
 
   useEffect(() => {
     if ("scrollRestoration" in window.history) {
@@ -275,6 +266,7 @@ export default function Portfolio({ currentRoute }) {
     };
   }, [apiSkills]);
 
+  // Animasi AOS 2 arah (berfungsi saat scroll ke bawah maupun scroll ke atas)
   useEffect(() => {
     const aosElements = Array.from(document.querySelectorAll("[data-aos]"));
     if (!aosElements.length) return;
@@ -282,7 +274,7 @@ export default function Portfolio({ currentRoute }) {
     aosElements.forEach((el) => {
       const delay = Math.min(
         Number(el.getAttribute("data-aos-delay") || 0),
-        240,
+        260,
       );
       el.style.setProperty("--aos-delay", `${delay}ms`);
     });
@@ -292,19 +284,44 @@ export default function Portfolio({ currentRoute }) {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add("aos-animate");
-            observer.unobserve(entry.target);
+          } else {
+            // Lepas kelas animasi saat elemen keluar layar (atas maupun bawah)
+            // sehingga saat di-scroll kembali, animasi berjalan mulus lagi
+            entry.target.classList.remove("aos-animate");
           }
         });
       },
       {
-        threshold: 0.05,
-        rootMargin: "0px 0px -12px 0px",
+        threshold: 0.08,
+        rootMargin: "0px 0px -30px 0px",
       },
     );
 
     aosElements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [programmingSkills, officeSkills, certificates, projects, experiences]);
+
+    // Paksa pengecekan awal elemen yang sudah terlihat saat baru dibuka/refresh
+    const initialRaf = requestAnimationFrame(() => {
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      aosElements.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.96 && rect.bottom > 0) {
+          el.classList.add("aos-animate");
+        }
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(initialRaf);
+      observer.disconnect();
+    };
+  }, [
+    programmingSkills,
+    officeSkills,
+    certificates,
+    projects,
+    experiences,
+    projectsLoading,
+  ]);
 
   useEffect(() => {
     const sectionIds = STORY_CHAPTERS.map((c) => c.href);
@@ -469,6 +486,44 @@ export default function Portfolio({ currentRoute }) {
   return (
     <>
       <style>{`
+        /* =========================================================
+           AOS 2-WAY SCROLL ANIMATIONS (Scroll Atas & Bawah)
+           ========================================================= */
+        [data-aos] {
+          opacity: 0;
+          transition-property: opacity, transform;
+          transition-duration: 0.65s;
+          transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+          transition-delay: var(--aos-delay, 0ms);
+          will-change: opacity, transform;
+        }
+        [data-aos="fade-up"] {
+          transform: translate3d(0, 28px, 0);
+        }
+        [data-aos="fade-down"] {
+          transform: translate3d(0, -28px, 0);
+        }
+        [data-aos="fade-right"] {
+          transform: translate3d(-32px, 0, 0);
+        }
+        [data-aos="fade-left"] {
+          transform: translate3d(32px, 0, 0);
+        }
+        [data-aos="zoom-in"] {
+          transform: scale(0.95);
+        }
+        [data-aos].aos-animate {
+          opacity: 1 !important;
+          transform: translate3d(0, 0, 0) scale(1) !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [data-aos] {
+            opacity: 1 !important;
+            transform: none !important;
+            transition: none !important;
+          }
+        }
+
         #hero,
         .hero-isolated,
         .hero-isolated .hc,
@@ -571,16 +626,6 @@ export default function Portfolio({ currentRoute }) {
         .sec-experience::before, .sec-experience::after,
         .sec-contact::before, .sec-contact::after {
           display: none !important;
-        }
-
-        /* Performance: isolate paint for below-the-fold sections */
-        .sec-skills,
-        .sec-certs,
-        .sec-projects,
-        .sec-experience,
-        .sec-contact {
-          content-visibility: auto;
-          contain-intrinsic-size: 1px 520px;
         }
 
         #experience {
@@ -1001,83 +1046,6 @@ export default function Portfolio({ currentRoute }) {
             max-width: 85% !important;
           }
         }
-
-        /* =========================================================
-           LIGHT MODE OVERRIDES (Mode Terang)
-           ========================================================= */
-        html[data-theme="light"] .skills-h-scroll .skill-clean-card,
-        html[data-theme="light"] .project-pro-card,
-        html[data-theme="light"] .exp-pro-card {
-          background: rgba(255, 255, 255, 0.92) !important;
-          border: 1px solid rgba(15, 23, 42, 0.1) !important;
-          box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06) !important;
-          color: #0f172a !important;
-        }
-        html[data-theme="light"] .skills-h-scroll .skill-clean-card:hover,
-        html[data-theme="light"] .project-pro-card:hover,
-        html[data-theme="light"] .exp-pro-card:hover {
-          border-color: rgba(101, 163, 13, 0.55) !important;
-          box-shadow: 0 14px 32px rgba(101, 163, 13, 0.12) !important;
-        }
-        html[data-theme="light"] .skills-h-scroll {
-          scrollbar-color: rgba(101, 163, 13, 0.45) rgba(15, 23, 42, 0.06) !important;
-        }
-        html[data-theme="light"] .exp-cards-grid--scroll {
-          scrollbar-color: rgba(101, 163, 13, 0.45) rgba(15, 23, 42, 0.06) !important;
-        }
-        html[data-theme="light"] .skills-scroll-hint {
-          color: #475569 !important;
-        }
-        html[data-theme="light"] .project-pro-title,
-        html[data-theme="light"] .exp-pro-role,
-        html[data-theme="light"] .skills-h-scroll .skill-clean-body h4,
-        html[data-theme="light"] .about-lead,
-        html[data-theme="light"] .about-meta-val {
-          color: #0f172a !important;
-        }
-        html[data-theme="light"] .project-pro-desc,
-        html[data-theme="light"] .exp-pro-desc,
-        html[data-theme="light"] .about-paragraph,
-        html[data-theme="light"] .mu {
-          color: #475569 !important;
-        }
-        html[data-theme="light"] .project-pro-footer {
-          border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
-        }
-        html[data-theme="light"] .project-pro-status-row span:last-child,
-        html[data-theme="light"] .h2-lime,
-        html[data-theme="light"] .accent-word {
-          color: #4d7c0f !important;
-          text-shadow: none !important;
-        }
-        html[data-theme="light"] .contact-cell {
-          background: rgba(255, 255, 255, 0.92) !important;
-          border: 1px solid rgba(15, 23, 42, 0.1) !important;
-          box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05) !important;
-        }
-        html[data-theme="light"] .contact-cell p {
-          color: #0f172a !important;
-        }
-        html[data-theme="light"] .about-meta-item {
-          background: rgba(255, 255, 255, 0.9) !important;
-          border: 1px solid rgba(15, 23, 42, 0.1) !important;
-        }
-        html[data-theme="light"] .section-ambient-orb-left {
-          background: radial-gradient(
-            circle,
-            rgba(132, 204, 22, 0.14) 0%,
-            rgba(198, 248, 6, 0.04) 45%,
-            transparent 74%
-          );
-        }
-        html[data-theme="light"] .section-ambient-orb-right {
-          background: radial-gradient(
-            circle,
-            rgba(16, 185, 129, 0.12) 0%,
-            rgba(132, 204, 22, 0.05) 46%,
-            transparent 75%
-          );
-        }
       `}</style>
 
       {!isMobile && <SmokeCursor />}
@@ -1088,11 +1056,7 @@ export default function Portfolio({ currentRoute }) {
         aria-hidden="true"
       />
 
-      <Navbar
-        currentRoute={currentRoute}
-        activeSection={activeSection}
-        onThemeChange={setThemeMode}
-      />
+      <Navbar currentRoute={currentRoute} activeSection={activeSection} />
 
       <section
         id="hero"
@@ -1123,8 +1087,8 @@ export default function Portfolio({ currentRoute }) {
             mouseStrength={0.9}
             intro={false}
             fade={0}
-            opacity={themeMode === "light" ? 0.38 : 0.55}
-            lightMode={themeMode === "light"}
+            opacity={0.55}
+            lightMode={false}
           />
         </div>
 
@@ -1152,6 +1116,7 @@ export default function Portfolio({ currentRoute }) {
                 className="accent-word"
                 data-aos="fade-up"
                 data-aos-delay="80"
+                style={{ display: "inline-block" }}
               >
                 Karya
               </span>{" "}
@@ -1243,24 +1208,24 @@ export default function Portfolio({ currentRoute }) {
                 data-aos-delay="100"
               >
                 <h3 className="about-lead">
-                  Halo, saya Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi
-                  ITSNU Pekalongan dengan IPK 3,66.
+                  <b>Halo, saya Ahmad Duwi Setianto,</b> lulusan S1 Teknologi
+                  Informasi ITSNU Pekalongan dengan IPK 3,66.
                 </h3>
 
                 <p className="about-paragraph">
-                  Saya memiliki pengalaman melalui kegiatan magang, proyek
-                  pengembangan sistem informasi, serta pelatihan dan uji
-                  kompetensi. Latar belakang pendidikan memberikan saya
-                  pemahaman mengenai teknologi informasi, pengelolaan data, dan
-                  penggunaan aplikasi untuk mendukung kebutuhan pekerjaan.
+                  Selama menempuh pendidikan, saya memperoleh pengalaman melalui
+                  kegiatan magang, proyek pengembangan sistem informasi, serta
+                  pelatihan dan uji kompetensi. Pengalaman tersebut memberikan
+                  pemahaman mengenai penerapan teknologi informasi, pengelolaan
+                  data, dan pemanfaatan sistem digital dalam mendukung kegiatan
+                  operasional.
                 </p>
 
                 <p className="about-paragraph">
-                  Saya juga memiliki kemampuan dalam pengolahan data menggunakan
-                  Microsoft Excel, penyusunan dokumen, pengarsipan, serta
-                  pengembangan aplikasi berbasis web. Saya senang mempelajari
-                  hal baru, bekerja secara terstruktur, dan menyelesaikan
-                  tanggung jawab dengan teliti.
+                  Saya memiliki kemampuan dalam pengolahan data, pengelolaan
+                  dokumen, pengarsipan, dan pengembangan aplikasi web. Saya
+                  terbiasa bekerja secara terstruktur, teliti, dan bertanggung
+                  jawab.
                 </p>
 
                 <div className="about-meta-grid">
@@ -1417,15 +1382,17 @@ export default function Portfolio({ currentRoute }) {
                 Belum ada data sertifikat yang ditampilkan.
               </p>
             ) : (
-              <ConcaveCarousel
-                items={concaveCertItems}
-                isMobile={isMobile}
-                onItemClick={(item) => {
-                  if (item?.id) {
-                    window.location.hash = `#/certificates/${item.id}`;
-                  }
-                }}
-              />
+              <div data-aos="fade-up" data-aos-delay="80">
+                <ConcaveCarousel
+                  items={concaveCertItems}
+                  isMobile={isMobile}
+                  onItemClick={(item) => {
+                    if (item?.id) {
+                      window.location.hash = `#/certificates/${item.id}`;
+                    }
+                  }}
+                />
+              </div>
             )}
 
             <div className="sec-bottom-action" data-aos="fade-up">
@@ -1631,7 +1598,7 @@ export default function Portfolio({ currentRoute }) {
             </div>
 
             {experiences.length > 3 && (
-              <div className="exp-scroll-bar">
+              <div className="exp-scroll-bar" data-aos="fade-up">
                 <span className="skills-scroll-hint mono">
                   Geser ({experiences.length} Riwayat)
                   <span
@@ -1859,10 +1826,7 @@ export default function Portfolio({ currentRoute }) {
         </section>
       </main>
 
-      <Footer2
-        onSmoothAnchor={handleSmoothAnchor}
-        themeMode={themeMode}
-      />
+      <Footer2 onSmoothAnchor={handleSmoothAnchor} />
     </>
   );
 }

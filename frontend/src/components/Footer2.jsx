@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
+export default function Footer2({ onSmoothAnchor }) {
   const navLinks = useMemo(
     () => [
       { label: "Beranda", href: "#hero", type: "anchor" },
@@ -41,17 +41,30 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
   );
 
   const handleLinkClick = (e, item) => {
-    if (item.type === "anchor" && typeof onSmoothAnchor === "function") {
-      onSmoothAnchor(e, item.href, 1.05);
+    if (item.type === "anchor") {
+      const isOnSubpage =
+        window.location.hash.startsWith("#/") && window.location.hash !== "#/";
+      if (isOnSubpage) {
+        e.preventDefault();
+        window.location.hash = "#/";
+        requestAnimationFrame(() => {
+          const el = document.querySelector(item.href);
+          if (el) {
+            const top =
+              el.getBoundingClientRect().top + window.scrollY - 84;
+            window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+          }
+        });
+        return;
+      }
+      if (typeof onSmoothAnchor === "function") {
+        onSmoothAnchor(e, item.href, 1.05);
+      }
     }
   };
 
   return (
-    <footer
-      className="rb-footer2-wrap"
-      data-theme={themeMode}
-      aria-label="Footer"
-    >
+    <footer className="rb-footer2-wrap" aria-label="Footer">
       <style>{`
         .rb-footer2-wrap {
           position: relative;
@@ -65,7 +78,6 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
           isolation: isolate;
         }
 
-        /* Background image layer + atmospheric mesh */
         .rb-footer2-bg {
           position: absolute;
           inset: 0;
@@ -81,7 +93,6 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
           transform: scale(1.02);
         }
 
-        /* Soft vignette overlay agar teks di tengah selalu kontras */
         .rb-footer2-overlay {
           position: absolute;
           inset: 0;
@@ -94,8 +105,6 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
               rgba(7, 10, 15, 0.86) 55%,
               rgba(7, 10, 15, 0.98) 100%
             );
-          backdrop-filter: blur(4px);
-          -webkit-backdrop-filter: blur(4px);
         }
 
         .rb-footer2-inner {
@@ -154,7 +163,7 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
           font-weight: 500;
           color: rgba(226, 232, 240, 0.85);
           text-decoration: none;
-          transition: color 0.2s ease, transform 0.2s ease;
+          transition: color 0.2s ease;
         }
 
         .rb-footer2-nav a:hover {
@@ -228,79 +237,6 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
           opacity: 0.8;
         }
 
-        /* =========================================
-           LIGHT MODE OVERRIDES
-           ========================================= */
-        html[data-theme="light"] .rb-footer2-wrap {
-          border-top: 1px solid rgba(15, 23, 42, 0.1);
-          background: #f1f5f9;
-          color: #0f172a;
-        }
-
-        html[data-theme="light"] .rb-footer2-bg {
-          background-image:
-            radial-gradient(ellipse 75% 65% at 50% 0%, rgba(132, 204, 22, 0.22) 0%, rgba(16, 185, 129, 0.08) 45%, transparent 78%),
-            url("/images/footer-bg.webp"),
-            linear-gradient(180deg, rgba(248, 250, 252, 0.72) 0%, rgba(241, 245, 249, 0.96) 100%);
-        }
-
-        html[data-theme="light"] .rb-footer2-overlay {
-          background:
-            radial-gradient(circle at 50% 35%, rgba(132, 204, 22, 0.1), transparent 60%),
-            linear-gradient(
-              to bottom,
-              rgba(248, 250, 252, 0.76) 0%,
-              rgba(241, 245, 249, 0.88) 55%,
-              rgba(241, 245, 249, 0.98) 100%
-            );
-        }
-
-        html[data-theme="light"] .rb-footer2-dot {
-          background: #4d7c0f;
-          box-shadow: 0 0 12px rgba(77, 124, 15, 0.45);
-        }
-
-        html[data-theme="light"] .rb-footer2-tagline {
-          color: #475569;
-        }
-
-        html[data-theme="light"] .rb-footer2-nav a {
-          color: #334155;
-        }
-
-        html[data-theme="light"] .rb-footer2-nav a:hover {
-          color: #4d7c0f;
-        }
-
-        html[data-theme="light"] .rb-footer2-social-btn {
-          color: #0f172a;
-          background: rgba(255, 255, 255, 0.85);
-          border: 1px solid rgba(15, 23, 42, 0.12);
-        }
-
-        html[data-theme="light"] .rb-footer2-social-btn:hover {
-          color: #ffffff;
-          background: #4d7c0f;
-          border-color: #4d7c0f;
-        }
-
-        html[data-theme="light"] .rb-footer2-divider {
-          background: linear-gradient(
-            90deg,
-            transparent 0%,
-            rgba(15, 23, 42, 0.12) 50%,
-            transparent 100%
-          );
-        }
-
-        html[data-theme="light"] .rb-footer2-bottom {
-          color: #475569;
-        }
-
-        html[data-theme="light"] .rb-footer2-top-btn {
-          color: #4d7c0f;
-        }
-
         @media (max-width: 640px) {
           .rb-footer2-wrap {
             padding: 54px 16px 36px;
@@ -325,6 +261,9 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
           onClick={(e) => {
             if (typeof onSmoothAnchor === "function") {
               onSmoothAnchor(e, "#/", 1.05);
+            } else {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: "smooth" });
             }
           }}
         >
@@ -340,10 +279,7 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
         <ul className="rb-footer2-nav">
           {navLinks.map((item) => (
             <li key={item.label}>
-              <a
-                href={item.href}
-                onClick={(e) => handleLinkClick(e, item)}
-              >
+              <a href={item.href} onClick={(e) => handleLinkClick(e, item)}>
                 {item.label}
               </a>
             </li>
@@ -382,6 +318,9 @@ export default function Footer2({ onSmoothAnchor, themeMode = "dark" }) {
             onClick={(e) => {
               if (typeof onSmoothAnchor === "function") {
                 onSmoothAnchor(e, "#/", 1.05);
+              } else {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
               }
             }}
           >

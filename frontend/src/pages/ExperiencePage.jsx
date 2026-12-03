@@ -154,7 +154,6 @@ export default function ExperiencePage({ currentRoute }) {
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center">
-              <span className="sec-kicker-pill">Riwayat</span>
               <h2>
                 Pendidikan dan <span className="h2-lime">Pengalaman</span>
               </h2>
