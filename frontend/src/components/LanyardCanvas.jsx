@@ -223,7 +223,11 @@ export default function LanyardCanvas({ heroRef }) {
 
         x.fillStyle = "#c6f806";
         x.font = '500 24px "Space Grotesk",sans-serif';
-        x.fillText("S1 Teknologi Informasi · Web & Data", tx + 32, ty + th - 32);
+        x.fillText(
+          "S1 Teknologi Informasi · Web & Data",
+          tx + 32,
+          ty + th - 32,
+        );
 
         x.restore();
 

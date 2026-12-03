@@ -271,7 +271,11 @@ export default function CertificateDetail({ id, currentRoute }) {
           <div className="w" style={{ maxWidth: 860 }}>
             <div style={{ marginBottom: 16 }}>
               <a href="#/certificates" className="btn sm">
-                <span className="ms" style={{ fontSize: 16 }} aria-hidden="true">
+                <span
+                  className="ms"
+                  style={{ fontSize: 16 }}
+                  aria-hidden="true"
+                >
                   arrow_back
                 </span>
                 <span>Kembali ke Sertifikat</span>

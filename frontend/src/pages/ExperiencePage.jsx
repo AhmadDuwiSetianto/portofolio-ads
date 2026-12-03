@@ -14,7 +14,8 @@ const normalizeExperienceList = (rawList) => {
     id: item.id ?? idx,
     period: item.period || item.year || item.duration || "Periode",
     role: item.role || item.title || item.position || "Pengalaman & Pendidikan",
-    place: item.place || item.institution || item.company || item.location || "",
+    place:
+      item.place || item.institution || item.company || item.location || "",
     desc: item.desc || item.description || item.summary || "",
   }));
 };

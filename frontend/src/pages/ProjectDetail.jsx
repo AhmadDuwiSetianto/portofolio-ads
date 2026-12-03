@@ -27,7 +27,12 @@ const resolveDescription = (item) => {
 
 const resolveSummary = (item) => {
   if (!item || typeof item !== "object") return "";
-  const candidates = [item.summary, item.ringkasan, item.short_description, item.subtitle];
+  const candidates = [
+    item.summary,
+    item.ringkasan,
+    item.short_description,
+    item.subtitle,
+  ];
   for (const val of candidates) {
     if (typeof val === "string" && val.trim().length > 0) {
       return val.trim();
@@ -66,7 +71,9 @@ export default function ProjectDetail({ id, currentRoute }) {
 
         if (Array.isArray(data)) {
           data =
-            data.find((item) => String(item.id) === String(id)) || data[0] || null;
+            data.find((item) => String(item.id) === String(id)) ||
+            data[0] ||
+            null;
         }
 
         // Jika description kosong di endpoint detail, cek dari endpoint list /projects
@@ -106,7 +113,8 @@ export default function ProjectDetail({ id, currentRoute }) {
             : Array.isArray(listRes.data)
               ? listRes.data
               : [];
-          const found = list.find((item) => String(item.id) === String(id)) || null;
+          const found =
+            list.find((item) => String(item.id) === String(id)) || null;
           if (!active) return;
           setProject(found);
           if (found?.title) {
@@ -275,7 +283,11 @@ export default function ProjectDetail({ id, currentRoute }) {
           <div className="w" style={{ maxWidth: 880 }}>
             <div style={{ marginBottom: 16 }}>
               <a href="#/projects" className="btn sm">
-                <span className="ms" style={{ fontSize: 16 }} aria-hidden="true">
+                <span
+                  className="ms"
+                  style={{ fontSize: 16 }}
+                  aria-hidden="true"
+                >
                   arrow_back
                 </span>
                 <span>Kembali ke Proyek</span>

@@ -42,8 +42,7 @@ const normalizeExperiences = (rawList) => {
   const mapped = rawList.map((item, idx) => ({
     id: item.id ?? `api-exp-${idx}`,
     period: item.period || item.year || item.duration || "Periode",
-    role:
-      item.role || item.title || item.position || "Pengalaman & Pendidikan",
+    role: item.role || item.title || item.position || "Pengalaman & Pendidikan",
     place:
       item.place || item.institution || item.company || item.location || "",
     desc: item.desc || item.description || item.summary || "",
@@ -51,8 +50,7 @@ const normalizeExperiences = (rawList) => {
 
   const seen = new Set(
     mapped.map(
-      (m) =>
-        `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`,
+      (m) => `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`,
     ),
   );
   const extras = EXPERIENCE.filter(
@@ -97,7 +95,11 @@ export default function Portfolio({ currentRoute }) {
     offset: ["start start", "end start"],
   });
   const heroTextY = useTransform(heroScrollProgress, [0, 1], [0, -56]);
-  const heroTextOpacity = useTransform(heroScrollProgress, [0, 0.85], [1, 0.25]);
+  const heroTextOpacity = useTransform(
+    heroScrollProgress,
+    [0, 0.85],
+    [1, 0.25],
+  );
 
   useEffect(() => {
     if (isMobile) return;
