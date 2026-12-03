@@ -4,6 +4,7 @@ import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import api from "../api";
 import ConcaveCarousel from "../components/ConcaveCarousel";
 import DarkVeil from "../components/DarkVeil";
+import Footer2 from "../components/Footer2";
 import LanyardCanvas from "../components/LanyardCanvas";
 import Navbar from "../components/Navbar";
 import SectionAmbient from "../components/SectionAmbient";
@@ -557,8 +558,7 @@ export default function Portfolio({ currentRoute }) {
         .sec-certs,
         .sec-projects,
         .sec-experience,
-        .sec-contact,
-        .footer-isolated {
+        .sec-contact {
           border-top: none !important;
           border-bottom: none !important;
           box-shadow: none !important;
@@ -1859,23 +1859,10 @@ export default function Portfolio({ currentRoute }) {
         </section>
       </main>
 
-      <footer
-        className="mono footer-isolated"
-        data-aos="fade-up"
-        data-aos-delay="40"
-      >
-        <span>© 2026 Ahmad Duwi Setianto · Pekalongan</span>
-        <a href="#/admin" aria-label="Masuk ke Panel Admin">
-          Panel Admin
-        </a>
-        <a
-          href="#/"
-          aria-label="Kembali ke bagian atas halaman"
-          onClick={(e) => handleSmoothAnchor(e, "#/", 1.05)}
-        >
-          Kembali ke Atas ↑
-        </a>
-      </footer>
+      <Footer2
+        onSmoothAnchor={handleSmoothAnchor}
+        themeMode={themeMode}
+      />
     </>
   );
 }

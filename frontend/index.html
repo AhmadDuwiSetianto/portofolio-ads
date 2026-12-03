@@ -6,25 +6,144 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Ahmad Duwi Setianto — Staff IT &amp; Administrasi</title>
+    <title>Ahmad Duwi Setianto — Portofolio IT &amp; Administrasi</title>
+    <meta
+      name="description"
+      content="Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan (IPK 3,66) dengan pengalaman dalam pengembangan aplikasi web, pengelolaan dokumen, pengolahan data, dan administrasi."
+    />
+    <meta
+      name="keywords"
+      content="Ahmad Duwi Setianto, Portofolio IT, Web Developer, Laravel, React, Administrasi, Pengolahan Data, Pekalongan, ITSNU Pekalongan"
+    />
+    <meta name="author" content="Ahmad Duwi Setianto" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#070a0f" />
+    <link rel="canonical" href="https://ahmad-duwi-setianto.vercel.app/" />
+
+    <!-- Open Graph / Social Media -->
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Portofolio Ahmad Duwi Setianto" />
+    <meta
+      property="og:title"
+      content="Ahmad Duwi Setianto — Portofolio IT &amp; Administrasi"
+    />
+    <meta
+      property="og:description"
+      content="Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan (IPK 3,66) dengan pengalaman pengembangan aplikasi web, pengelolaan dokumen, pengolahan data, dan administrasi."
+    />
+    <meta property="og:url" content="https://ahmad-duwi-setianto.vercel.app/" />
+    <meta
+      property="og:image"
+      content="https://ahmad-duwi-setianto.vercel.app/images/karikatur-profil.webp"
+    />
+    <meta property="og:image:alt" content="Ahmad Duwi Setianto" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Ahmad Duwi Setianto — Portofolio IT &amp; Administrasi"
+    />
+    <meta
+      name="twitter:description"
+      content="Portofolio Ahmad Duwi Setianto, lulusan S1 Teknologi Informasi ITSNU Pekalongan (IPK 3,66) dengan pengalaman pengembangan aplikasi web, pengelolaan dokumen, pengolahan data, dan administrasi."
+    />
+    <meta
+      name="twitter:image"
+      content="https://ahmad-duwi-setianto.vercel.app/images/karikatur-profil.webp"
+    />
+
+    <!-- Anti-flicker Theme Initialization -->
     <script>
       (function () {
         var saved = localStorage.getItem("theme") || "dark";
         document.documentElement.dataset.theme = saved;
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute(
+            "content",
+            saved === "light" ? "#f8fafc" : "#070a0f"
+          );
+        }
       })();
     </script>
+
+    <!-- Preconnect Critical Origins -->
+    <link
+      rel="preconnect"
+      href="https://portofolio-ads-api.wasmer.app"
+      crossorigin
+    />
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <!-- Preload LCP Hero/Profile Asset -->
+    <link
+      rel="preload"
+      as="image"
+      href="/images/karikatur-profil.webp"
+      type="image/webp"
+      fetchpriority="high"
+    />
+
+    <!-- Fonts (Non-Render-Blocking) -->
     <link
       href="https://api.fontshare.com/v2/css?f[]=neue-montreal@300,400,500,600,700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
-    <link rel="preload" as="image" href="/profile.png" fetchpriority="high" />
+    <noscript>
+      <link
+        href="https://api.fontshare.com/v2/css?f[]=neue-montreal@300,400,500,600,700&display=swap"
+        rel="stylesheet"
+      />
+      <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ahmad Duwi Setianto",
+        "url": "https://ahmad-duwi-setianto.vercel.app/",
+        "image": "https://ahmad-duwi-setianto.vercel.app/images/karikatur-profil.webp",
+        "jobTitle": "Staff IT & Administrasi",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Pekalongan",
+          "addressRegion": "Jawa Tengah",
+          "addressCountry": "ID"
+        },
+        "alumniOf": {
+          "@type": "CollegeOrUniversity",
+          "name": "ITSNU Pekalongan"
+        },
+        "sameAs": [
+          "https://www.linkedin.com/in/ahmad-duwi-setianto-47970228b/",
+          "https://github.com/AhmadDuwiSetianto"
+        ]
+      }
+    </script>
   </head>
   <body>
+    <noscript>
+      Aktifkan JavaScript untuk melihat portofolio interaktif Ahmad Duwi
+      Setianto.
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ahmad-duwi-setianto.vercel.app/sitemap.xml
