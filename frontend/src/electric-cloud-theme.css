@@ -165,6 +165,18 @@ section.s {
   padding-bottom: clamp(44px, 5.5vw, 68px) !important;
 }
 
+/* =========================================================
+   SAFE TOP SPACING UNTUK SEMUA HALAMAN SUBPAGE & DETAIL
+   (Sertifikat, Detail Sertifikat, Proyek, Detail Proyek, Riwayat, dll)
+   ========================================================= */
+body .subpage-shell,
+body .story-flow section.subpage-shell,
+body main.story-flow > section:first-child:not(#about),
+body main:not(.story-flow) > section:first-of-type,
+body main:not(.story-flow) > div:first-of-type {
+  padding-top: 112px !important;
+}
+
 .hero-veil-layer {
   position: absolute;
   inset: 0;
@@ -272,9 +284,10 @@ section.s {
 }
 
 /* =========================================================
-   NAVBAR & MOBILE TOGGLE MENU (SAFE AREA & FIXED DRAWER)
+   NAVBAR & MOBILE TOGGLE MENU (TRANSPARENT & SAFE AREA)
    ========================================================= */
-header {
+header,
+header.ads-site-header {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
@@ -286,6 +299,12 @@ header {
   justify-content: space-between !important;
   padding: 14px 24px !important;
   box-sizing: border-box !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   pointer-events: none;
 }
 
@@ -1427,14 +1446,14 @@ header .pill:hover {
 }
 
 @media (max-width: 960px) {
-  header {
+  header,
+  header.ads-site-header {
     padding: 12px 16px !important;
-    background: linear-gradient(
-      to bottom,
-      rgba(7, 9, 13, 0.94) 0%,
-      rgba(7, 9, 13, 0.65) 75%,
-      transparent 100%
-    ) !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   #desktop-nav.header-center {
@@ -1454,10 +1473,13 @@ header .pill:hover {
     justify-content: center !important;
   }
 
-  /* Ruang aman agar navbar mobile tidak menutupi konten atas */
-  .subpage-shell,
-  main > section:first-child {
-    padding-top: 94px !important;
+  /* Ruang aman agar navbar mobile tidak menutupi konten atas di seluruh halaman */
+  body .subpage-shell,
+  body .story-flow section.subpage-shell,
+  body main.story-flow > section:first-child:not(#about),
+  body main:not(.story-flow) > section:first-of-type,
+  body main:not(.story-flow) > div:first-of-type {
+    padding-top: 104px !important;
   }
 
   .mp,

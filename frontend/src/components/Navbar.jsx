@@ -174,6 +174,12 @@ export default function Navbar({
           justify-content: space-between !important;
           padding: 14px 24px !important;
           box-sizing: border-box !important;
+          background: transparent !important;
+          background-image: none !important;
+          border: none !important;
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
           pointer-events: none;
         }
 
@@ -216,15 +222,26 @@ export default function Navbar({
           color: #c6f806 !important;
         }
 
+        /* =========================================================
+           JARAK AMAN NAVBAR UNTUK SEMUA HALAMAN SUBPAGE & DETAIL
+           (Sertifikat, Detail Sertifikat, Proyek, Detail Proyek, Riwayat, dll)
+           ========================================================= */
+        body .subpage-shell,
+        body .story-flow section.subpage-shell,
+        body main.story-flow > section:first-child:not(#about),
+        body main:not(.story-flow) > section:first-of-type,
+        body main:not(.story-flow) > div:first-of-type {
+          padding-top: 112px !important;
+        }
+
         @media (max-width: 960px) {
           header.ads-site-header {
             padding: 12px 16px !important;
-            background: linear-gradient(
-              to bottom,
-              rgba(7, 9, 13, 0.94) 0%,
-              rgba(7, 9, 13, 0.65) 75%,
-              transparent 100%
-            ) !important;
+            background: transparent !important;
+            background-image: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: none !important;
           }
 
           header.ads-site-header #desktop-nav {
@@ -242,9 +259,12 @@ export default function Navbar({
             display: inline-flex !important;
           }
 
-          .subpage-shell,
-          main > section:first-child {
-            padding-top: 94px !important;
+          body .subpage-shell,
+          body .story-flow section.subpage-shell,
+          body main.story-flow > section:first-child:not(#about),
+          body main:not(.story-flow) > section:first-of-type,
+          body main:not(.story-flow) > div:first-of-type {
+            padding-top: 104px !important;
           }
         }
 
