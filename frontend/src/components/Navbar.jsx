@@ -42,17 +42,24 @@ export default function Navbar({
 
   useEffect(() => {
     const onResize = () => {
-      if (window.innerWidth > 900 && menuOpen) {
+      if (window.innerWidth > 960) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
         setMenuOpen(false);
       }
     };
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", onKeyDown);
       if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
       if (rafScrollRef.current) cancelAnimationFrame(rafScrollRef.current);
     };
-  }, [menuOpen]);
+  }, []);
 
   const scrollToSection = (targetId) => {
     if (rafScrollRef.current) cancelAnimationFrame(rafScrollRef.current);
@@ -67,8 +74,8 @@ export default function Navbar({
       attempts += 1;
       const el = document.querySelector(targetId);
       if (el) {
-        const headerEl = document.querySelector("header");
-        const headerOffset = (headerEl?.offsetHeight || 72) + 12;
+        const headerEl = document.querySelector("header.ads-site-header");
+        const headerOffset = (headerEl?.offsetHeight || 72) + 16;
         const top =
           el.getBoundingClientRect().top + window.scrollY - headerOffset;
         window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
@@ -154,7 +161,197 @@ export default function Navbar({
 
   return (
     <>
-      <header>
+      <style>{`
+        header.ads-site-header {
+          position: fixed !important;
+          top: 0 !important;
+          left: 0 !important;
+          right: 0 !important;
+          width: 100% !important;
+          z-index: 1000 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          padding: 14px 24px !important;
+          box-sizing: border-box !important;
+          pointer-events: none;
+        }
+
+        header.ads-site-header .header-left,
+        header.ads-site-header .header-center,
+        header.ads-site-header .header-right {
+          pointer-events: auto !important;
+        }
+
+        header.ads-site-header .header-right {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 10px !important;
+          position: relative;
+          z-index: 1002;
+        }
+
+        #mb.ads-mobile-toggle {
+          display: none !important;
+          align-items: center !important;
+          justify-content: center !important;
+          width: 42px !important;
+          height: 42px !important;
+          padding: 0 !important;
+          border-radius: 999px !important;
+          background: #10141d !important;
+          border: 1px solid rgba(255, 255, 255, 0.16) !important;
+          color: #f8fafc !important;
+          cursor: pointer !important;
+          touch-action: manipulation !important;
+          -webkit-tap-highlight-color: transparent !important;
+          position: relative;
+          z-index: 1003;
+          transition: border-color 0.2s ease, color 0.2s ease !important;
+        }
+
+        #mb.ads-mobile-toggle:hover,
+        #mb.ads-mobile-toggle[aria-expanded="true"] {
+          border-color: #c6f806 !important;
+          color: #c6f806 !important;
+        }
+
+        @media (max-width: 960px) {
+          header.ads-site-header {
+            padding: 12px 16px !important;
+            background: linear-gradient(
+              to bottom,
+              rgba(7, 9, 13, 0.94) 0%,
+              rgba(7, 9, 13, 0.65) 75%,
+              transparent 100%
+            ) !important;
+          }
+
+          header.ads-site-header #desktop-nav {
+            display: none !important;
+          }
+
+          header.ads-site-header #av {
+            display: inline-flex !important;
+            height: 36px !important;
+            padding: 0 11px !important;
+            font-size: 11px !important;
+          }
+
+          #mb.ads-mobile-toggle {
+            display: inline-flex !important;
+          }
+
+          .subpage-shell,
+          main > section:first-child {
+            padding-top: 94px !important;
+          }
+        }
+
+        @media (min-width: 961px) {
+          header.ads-site-header #desktop-nav {
+            display: flex !important;
+          }
+
+          #mb.ads-mobile-toggle {
+            display: none !important;
+          }
+
+          .ads-mp-drawer,
+          .ads-mp-backdrop {
+            display: none !important;
+          }
+        }
+
+        .ads-mp-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 998;
+          background: rgba(4, 7, 12, 0.72);
+          backdrop-filter: blur(4px);
+          -webkit-backdrop-filter: blur(4px);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.22s ease;
+        }
+
+        .ads-mp-backdrop.is-open {
+          opacity: 1;
+          pointer-events: auto;
+        }
+
+        .ads-mp-drawer {
+          position: fixed !important;
+          top: 66px !important;
+          left: 16px !important;
+          right: 16px !important;
+          z-index: 999 !important;
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 6px !important;
+          padding: 14px !important;
+          border-radius: 18px !important;
+          background: rgba(13, 17, 23, 0.98) !important;
+          border: 1px solid rgba(255, 255, 255, 0.14) !important;
+          box-shadow: 0 24px 52px rgba(0, 0, 0, 0.85) !important;
+          backdrop-filter: blur(16px) !important;
+          -webkit-backdrop-filter: blur(16px) !important;
+          opacity: 0 !important;
+          visibility: hidden !important;
+          transform: translateY(-10px) scale(0.98) !important;
+          pointer-events: none !important;
+          transition:
+            opacity 0.22s ease,
+            transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+            visibility 0.22s ease !important;
+        }
+
+        .ads-mp-drawer.is-open {
+          opacity: 1 !important;
+          visibility: visible !important;
+          transform: translateY(0) scale(1) !important;
+          pointer-events: auto !important;
+        }
+
+        .ads-mp-link {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+          padding: 12px 14px !important;
+          border-radius: 12px !important;
+          font-size: 14.5px !important;
+          font-weight: 400 !important;
+          color: #f8fafc !important;
+          background: rgba(255, 255, 255, 0.03) !important;
+          text-decoration: none !important;
+          transition: background-color 0.18s ease, color 0.18s ease !important;
+        }
+
+        .ads-mp-link:hover {
+          background: rgba(198, 248, 6, 0.14) !important;
+          color: #ffffff !important;
+        }
+
+        .ads-mp-link.is-active {
+          background: #c6f806 !important;
+          color: #07090d !important;
+          font-weight: 500 !important;
+        }
+
+        .ads-mp-status {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          gap: 8px !important;
+          margin-top: 6px !important;
+          padding: 12px 14px 4px !important;
+          border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+          font-size: 12px !important;
+          color: #cbd5e1 !important;
+        }
+      `}</style>
+
+      <header className="ads-site-header">
         <a
           className="pill brand-pill header-left"
           href="#/"
@@ -214,36 +411,64 @@ export default function Navbar({
           </span>
           <button
             type="button"
-            className="pill icon-pill"
+            className="pill icon-pill ads-mobile-toggle"
             id="mb"
-            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
             aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((v) => !v)}
+            aria-controls="mobile-nav-drawer"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen((prev) => !prev);
+            }}
           >
-            <span className="ms">{menuOpen ? "close" : "menu"}</span>
+            <span className="ms" style={{ fontSize: 21 }} aria-hidden="true">
+              {menuOpen ? "close" : "menu"}
+            </span>
           </button>
         </div>
       </header>
 
-      <div className={`mp \${menuOpen ? "o" : ""}`} aria-hidden={!menuOpen}>
-        {NAV_ITEMS.map((item) => (
-          <a
-            key={item.href}
-            href={item.href}
-            className={currentVal === item.href ? "active" : ""}
-            onClick={(e) => {
-              e.preventDefault();
-              navigateItem(item);
-            }}
-          >
-            {item.label}
-          </a>
-        ))}
-        <div className="mp-status mono">
+      <div
+        className={`ads-mp-backdrop ${menuOpen ? "is-open" : ""}`}
+        aria-hidden="true"
+        onClick={() => setMenuOpen(false)}
+      />
+
+      <nav
+        id="mobile-nav-drawer"
+        className={`mp ads-mp-drawer ${menuOpen ? "o is-open" : ""}`}
+        aria-label="Navigasi Mobile"
+        aria-hidden={!menuOpen}
+      >
+        {NAV_ITEMS.map((item) => {
+          const isActive = currentVal === item.href;
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              className={isActive ? "active ads-mp-link is-active" : "ads-mp-link"}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateItem(item);
+              }}
+            >
+              <span>{item.label}</span>
+              <span
+                className="ms"
+                style={{ fontSize: 16, opacity: isActive ? 1 : 0.45 }}
+                aria-hidden="true"
+              >
+                {isActive ? "radio_button_checked" : "chevron_right"}
+              </span>
+            </a>
+          );
+        })}
+
+        <div className="mp-status ads-mp-status mono">
           <i className="dot" />
-          Siap Bekerja
+          <span>Status: Siap Bekerja</span>
         </div>
-      </div>
+      </nav>
     </>
   );
-} 
+}
