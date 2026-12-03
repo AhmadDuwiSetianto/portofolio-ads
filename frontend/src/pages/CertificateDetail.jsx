@@ -4,6 +4,34 @@ import Navbar from "../components/Navbar";
 import { extractMediaUrl } from "../utils/media";
 import "../electric-cloud-theme.css";
 
+const resolveDescription = (item) => {
+  if (!item || typeof item !== "object") return "";
+  const candidates = [
+    item.description,
+    item.deskripsi,
+    item.desc,
+    item.detail,
+    item.details,
+    item.content,
+    item.summary,
+    item.keterangan,
+    item.notes,
+  ];
+  for (const val of candidates) {
+    if (typeof val === "string" && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return "";
+};
+
+const stripHtmlIfNeeded = (text) => {
+  if (!text) return "";
+  if (!/<[a-z][\s\S]*>/i.test(text)) return text;
+  const doc = new DOMParser().parseFromString(text, "text/html");
+  return (doc.body.textContent || "").trim();
+};
+
 export default function CertificateDetail({ id, currentRoute }) {
   const [cert, setCert] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -14,23 +42,69 @@ export default function CertificateDetail({ id, currentRoute }) {
     setLoading(true);
 
     let active = true;
-    api
-      .get(`/certificates/${id}`)
-      .then((res) => {
+
+    const loadCertificate = async () => {
+      try {
+        const res = await api.get(`/certificates/${id}`);
+        let data =
+          res.data?.data?.certificate ??
+          res.data?.certificate ??
+          res.data?.data ??
+          res.data ??
+          null;
+
+        if (Array.isArray(data)) {
+          data =
+            data.find((item) => String(item.id) === String(id)) || data[0] || null;
+        }
+
+        // Jika deskripsi kosong di endpoint detail, cek dari endpoint list /certificates
+        if (data && !resolveDescription(data)) {
+          try {
+            const listRes = await api.get("/certificates");
+            const list = Array.isArray(listRes.data?.data)
+              ? listRes.data.data
+              : Array.isArray(listRes.data)
+                ? listRes.data
+                : [];
+            const found = list.find((item) => String(item.id) === String(id));
+            if (found) {
+              data = { ...found, ...data, ...(!resolveDescription(data) ? { description: resolveDescription(found) } : {}) };
+            }
+          } catch {
+            // abaikan jika endpoint list gagal
+          }
+        }
+
         if (!active) return;
-        const data = res.data?.data ?? res.data ?? null;
         setCert(data);
         if (data?.title) {
           document.title = `${data.title} — Ahmad Duwi Setianto`;
         }
-      })
-      .catch(() => {
-        if (!active) return;
-        setCert(null);
-      })
-      .finally(() => {
+      } catch {
+        try {
+          const listRes = await api.get("/certificates");
+          const list = Array.isArray(listRes.data?.data)
+            ? listRes.data.data
+            : Array.isArray(listRes.data)
+              ? listRes.data
+              : [];
+          const found = list.find((item) => String(item.id) === String(id)) || null;
+          if (!active) return;
+          setCert(found);
+          if (found?.title) {
+            document.title = `${found.title} — Ahmad Duwi Setianto`;
+          }
+        } catch {
+          if (!active) return;
+          setCert(null);
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    loadCertificate();
 
     return () => {
       active = false;
@@ -38,6 +112,11 @@ export default function CertificateDetail({ id, currentRoute }) {
   }, [id]);
 
   const imageUrl = useMemo(() => (cert ? extractMediaUrl(cert) : ""), [cert]);
+
+  const descriptionText = useMemo(
+    () => stripHtmlIfNeeded(resolveDescription(cert)),
+    [cert],
+  );
 
   return (
     <>
@@ -101,6 +180,19 @@ export default function CertificateDetail({ id, currentRoute }) {
           line-height: 1.22;
           margin: 12px 0 0;
           word-break: break-word;
+          color: #f8fafc;
+        }
+        .detail-section-block {
+          margin-top: 22px;
+          padding-top: 20px;
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .detail-prose {
+          color: #e2e8f0;
+          font-size: 15px;
+          line-height: 1.75;
+          white-space: pre-line;
+          word-break: break-word;
         }
         .cert-detail-actions {
           display: flex;
@@ -119,6 +211,9 @@ export default function CertificateDetail({ id, currentRoute }) {
           .cert-detail-media-box img {
             max-height: 280px;
           }
+          .detail-prose {
+            font-size: 14px;
+          }
           .cert-detail-actions {
             flex-direction: column;
             align-items: stretch;
@@ -135,6 +230,15 @@ export default function CertificateDetail({ id, currentRoute }) {
       <main className="story-flow">
         <section className="s subpage-shell" aria-label="Detail Sertifikat">
           <div className="w" style={{ maxWidth: 860 }}>
+            <div style={{ marginBottom: 16 }}>
+              <a href="#/certificates" className="btn sm">
+                <span className="ms" style={{ fontSize: 16 }} aria-hidden="true">
+                  arrow_back
+                </span>
+                <span>Kembali ke Sertifikat</span>
+              </a>
+            </div>
+
             {loading ? (
               <p className="mono mu" style={{ textAlign: "center" }}>
                 Memuat detail sertifikat...
@@ -198,22 +302,18 @@ export default function CertificateDetail({ id, currentRoute }) {
                   </div>
                 )}
 
-                {cert.description && (
-                  <div className="detail-section-block">
-                    <p
-                      className="mono"
-                      style={{ color: "var(--lime)", marginBottom: 10 }}
-                    >
-                      DETAIL KOMPETENSI
-                    </p>
-                    <div
-                      className="detail-prose"
-                      style={{ wordBreak: "break-word" }}
-                    >
-                      {cert.description}
-                    </div>
+                <div className="detail-section-block">
+                  <p
+                    className="mono"
+                    style={{ color: "var(--lime)", marginBottom: 10 }}
+                  >
+                    DETAIL KOMPETENSI &amp; DESKRIPSI
+                  </p>
+                  <div className="detail-prose">
+                    {descriptionText ||
+                      "Sertifikat kompetensi dan pelatihan yang mendukung penguasaan materi serta penerapan praktis sesuai bidang terkait."}
                   </div>
-                )}
+                </div>
 
                 {cert.credential_url && (
                   <div className="detail-section-block cert-detail-actions">

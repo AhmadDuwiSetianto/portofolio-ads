@@ -26,12 +26,21 @@ const upsertMeta = (attrName, attrValue, content) => {
   el.setAttribute("content", content);
 };
 
+const extractRows = (res) => {
+  if (!res) return [];
+  if (Array.isArray(res.data?.data?.data)) return res.data.data.data;
+  if (Array.isArray(res.data?.data)) return res.data.data;
+  if (Array.isArray(res.data)) return res.data;
+  return [];
+};
+
 const normalizeExperiences = (rawList) => {
   if (!Array.isArray(rawList) || rawList.length === 0) {
     return EXPERIENCE;
   }
-  return rawList.map((item, idx) => ({
-    id: item.id ?? idx,
+
+  const mapped = rawList.map((item, idx) => ({
+    id: item.id ?? `api-exp-${idx}`,
     period: item.period || item.year || item.duration || "Periode",
     role:
       item.role || item.title || item.position || "Pengalaman & Pendidikan",
@@ -39,6 +48,20 @@ const normalizeExperiences = (rawList) => {
       item.place || item.institution || item.company || item.location || "",
     desc: item.desc || item.description || item.summary || "",
   }));
+
+  // Jika data dari API lebih sedikit dari data bawaan (misalnya hanya tambahan baru),
+  // gabungkan tanpa duplikat berdasarkan judul role + period
+  const seen = new Set(
+    mapped.map((m) => `${m.role.toLowerCase().trim()}|${m.period.toLowerCase().trim()}`),
+  );
+  const extras = EXPERIENCE.filter(
+    (base) =>
+      !seen.has(
+        `${(base.role || "").toLowerCase().trim()}|${(base.period || "").toLowerCase().trim()}`,
+      ),
+  );
+
+  return mapped.length >= EXPERIENCE.length ? mapped : [...mapped, ...extras];
 };
 
 export default function Portfolio({ currentRoute }) {
@@ -149,22 +172,28 @@ export default function Portfolio({ currentRoute }) {
       api.get("/certificates"),
       api.get("/projects"),
       api.get("/experiences"),
-    ]).then(([skillsRes, certsRes, projectsRes, expRes]) => {
+      api.get("/experience"),
+    ]).then(([skillsRes, certsRes, projectsRes, expsRes, expSingleRes]) => {
       if (!active) return;
       if (skillsRes.status === "fulfilled") {
-        setApiSkills(skillsRes.value.data?.data || skillsRes.value.data || []);
+        setApiSkills(extractRows(skillsRes.value));
       }
       if (certsRes.status === "fulfilled") {
-        setCertificates(certsRes.value.data?.data || certsRes.value.data || []);
+        setCertificates(extractRows(certsRes.value));
       }
       if (projectsRes.status === "fulfilled") {
-        setProjects(
-          projectsRes.value.data?.data || projectsRes.value.data || [],
-        );
+        setProjects(extractRows(projectsRes.value));
       }
-      if (expRes.status === "fulfilled") {
-        const rows = expRes.value.data?.data || expRes.value.data || [];
-        setExperiences(normalizeExperiences(rows));
+
+      const expRows =
+        expsRes.status === "fulfilled" && extractRows(expsRes.value).length > 0
+          ? extractRows(expsRes.value)
+          : expSingleRes.status === "fulfilled"
+            ? extractRows(expSingleRes.value)
+            : [];
+
+      if (expRows.length > 0) {
+        setExperiences(normalizeExperiences(expRows));
       }
       setProjectsLoading(false);
     });
@@ -397,11 +426,22 @@ export default function Portfolio({ currentRoute }) {
           .hero-isolated {
             padding-left: 0 !important;
             padding-right: 0 !important;
+            min-height: 100svh !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: flex-end !important;
+            padding-bottom: 42px !important;
           }
           .hero-isolated .hc {
             width: 100% !important;
             max-width: 100% !important;
-            padding: 0 20px !important;
+            padding: 210px 20px 0 !important;
+          }
+          .hero-isolated canvas {
+            display: block !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
           }
         }
 
@@ -750,42 +790,57 @@ export default function Portfolio({ currentRoute }) {
           margin-bottom: 0 !important;
         }
 
+        /* Horizontal scroll untuk Riwayat jika > 3 */
+        .exp-scroll-bar {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+          margin-bottom: 12px;
+        }
         .exp-cards-grid--scroll {
           display: flex !important;
           flex-direction: row !important;
           flex-wrap: nowrap !important;
           align-items: stretch !important;
           gap: 16px !important;
+          width: 100% !important;
+          max-width: 100% !important;
           overflow-x: auto !important;
           overflow-y: hidden !important;
+          scroll-behavior: smooth !important;
           scroll-snap-type: x mandatory !important;
           -webkit-overflow-scrolling: touch !important;
-          padding-bottom: 12px !important;
+          padding-bottom: 14px !important;
           scrollbar-width: thin !important;
-          scrollbar-color: rgba(132, 204, 22, 0.45) rgba(255, 255, 255, 0.05) !important;
+          scrollbar-color: rgba(132, 204, 22, 0.5) rgba(255, 255, 255, 0.06) !important;
         }
         .exp-cards-grid--scroll .exp-pro-card {
           flex: 0 0 calc((100% - 32px) / 3) !important;
           min-width: calc((100% - 32px) / 3) !important;
           max-width: calc((100% - 32px) / 3) !important;
+          box-sizing: border-box !important;
           scroll-snap-align: start !important;
         }
         @media (max-width: 1024px) {
           .exp-cards-grid--scroll .exp-pro-card {
-            flex: 0 0 52% !important;
-            min-width: 52% !important;
-            max-width: 52% !important;
+            flex: 0 0 54% !important;
+            min-width: 54% !important;
+            max-width: 54% !important;
           }
         }
 
         @media (max-width: 860px) {
           .projects-bento-grid,
-          .exp-cards-grid {
+          .exp-cards-grid,
+          .exp-cards-grid--scroll {
             display: flex !important;
             flex-direction: row !important;
             flex-wrap: nowrap !important;
             align-items: stretch !important;
             gap: 14px !important;
+            width: 100% !important;
+            max-width: 100% !important;
             overflow-x: auto !important;
             overflow-y: hidden !important;
             scroll-snap-type: x mandatory !important;
@@ -850,7 +905,7 @@ export default function Portfolio({ currentRoute }) {
             sheen={isMobile ? 0.1 : 0.22}
             glow={isMobile ? 0.12 : 0.26}
             grain={0}
-            quality={isMobile ? 0.15 : 0.4}
+            quality={isMobile ? 0.2 : 0.4}
             mouseInteraction={!isMobile}
             mouseStrength={0.9}
             intro={false}
@@ -860,7 +915,8 @@ export default function Portfolio({ currentRoute }) {
           />
         </div>
 
-        {!isMobile && <LanyardCanvas heroRef={heroRef} />}
+        {/* Render di desktop maupun mobile */}
+        <LanyardCanvas heroRef={heroRef} isMobile={isMobile} />
 
         <motion.div
           className="hc"
@@ -1351,15 +1407,33 @@ export default function Portfolio({ currentRoute }) {
               </div>
             </div>
 
+            {experiences.length > 3 && (
+              <div className="exp-scroll-bar">
+                <span className="skills-scroll-hint mono">
+                  Geser ({experiences.length} Riwayat)
+                  <span
+                    className="ms"
+                    style={{ fontSize: 14 }}
+                    aria-hidden="true"
+                  >
+                    arrow_forward
+                  </span>
+                </span>
+              </div>
+            )}
+
             <div
               className={`exp-cards-grid ${
                 experiences.length > 3 ? "exp-cards-grid--scroll" : ""
               }`}
+              role="region"
+              aria-label="Daftar Pendidikan dan Pengalaman"
+              tabIndex={0}
             >
               {experiences.map((item, idx) => (
                 <article
                   className="exp-pro-card"
-                  key={item.id ?? item.role}
+                  key={item.id ?? `${item.role}-${idx}`}
                   data-aos="fade-up"
                   data-aos-delay={Math.min(60 + idx * 50, 200)}
                 >

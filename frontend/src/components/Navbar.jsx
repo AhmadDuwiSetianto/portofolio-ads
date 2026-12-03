@@ -17,7 +17,12 @@ export const NAV_ITEMS = [
     label: "Proyek",
     type: "route",
   },
-  { href: "#experience", label: "Riwayat", type: "section" },
+  {
+    href: "#/experience",
+    sectionId: "#experience",
+    label: "Riwayat",
+    type: "route",
+  },
   { href: "#contact", label: "Kontak", type: "section" },
 ];
 
@@ -142,13 +147,14 @@ export default function Navbar({
   const getCurrentValue = () => {
     if (currentRoute.startsWith("#/certificates")) return "#/certificates";
     if (currentRoute.startsWith("#/projects")) return "#/projects";
-    if (currentRoute.startsWith("#/experience")) return "#experience";
+    if (currentRoute.startsWith("#/experience")) return "#/experience";
 
     if (lockedTarget) return lockedTarget;
 
     if (currentRoute === "" || currentRoute === "#/") {
       if (activeSection === "#certificates") return "#/certificates";
       if (activeSection === "#projects") return "#/projects";
+      if (activeSection === "#experience") return "#/experience";
       const matched = NAV_ITEMS.find((it) => it.href === activeSection);
       return matched ? matched.href : "#hero";
     }

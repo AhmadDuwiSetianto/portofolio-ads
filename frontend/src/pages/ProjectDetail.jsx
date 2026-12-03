@@ -4,6 +4,45 @@ import Navbar from "../components/Navbar";
 import { extractMediaUrl } from "../utils/media";
 import "../electric-cloud-theme.css";
 
+const resolveDescription = (item) => {
+  if (!item || typeof item !== "object") return "";
+  const candidates = [
+    item.description,
+    item.deskripsi,
+    item.desc,
+    item.detail,
+    item.details,
+    item.content,
+    item.body,
+    item.keterangan,
+    item.notes,
+  ];
+  for (const val of candidates) {
+    if (typeof val === "string" && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return "";
+};
+
+const resolveSummary = (item) => {
+  if (!item || typeof item !== "object") return "";
+  const candidates = [item.summary, item.ringkasan, item.short_description, item.subtitle];
+  for (const val of candidates) {
+    if (typeof val === "string" && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return "";
+};
+
+const stripHtmlIfNeeded = (text) => {
+  if (!text) return "";
+  if (!/<[a-z][\s\S]*>/i.test(text)) return text;
+  const doc = new DOMParser().parseFromString(text, "text/html");
+  return (doc.body.textContent || "").trim();
+};
+
 export default function ProjectDetail({ id, currentRoute }) {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -14,23 +53,75 @@ export default function ProjectDetail({ id, currentRoute }) {
     setLoading(true);
 
     let active = true;
-    api
-      .get(`/projects/${id}`)
-      .then((res) => {
+
+    const loadProject = async () => {
+      try {
+        const res = await api.get(`/projects/${id}`);
+        let data =
+          res.data?.data?.project ??
+          res.data?.project ??
+          res.data?.data ??
+          res.data ??
+          null;
+
+        if (Array.isArray(data)) {
+          data =
+            data.find((item) => String(item.id) === String(id)) || data[0] || null;
+        }
+
+        // Jika description kosong di endpoint detail, cek dari endpoint list /projects
+        if (data && !resolveDescription(data)) {
+          try {
+            const listRes = await api.get("/projects");
+            const list = Array.isArray(listRes.data?.data)
+              ? listRes.data.data
+              : Array.isArray(listRes.data)
+                ? listRes.data
+                : [];
+            const found = list.find((item) => String(item.id) === String(id));
+            if (found) {
+              data = {
+                ...found,
+                ...data,
+                ...(!resolveDescription(data)
+                  ? { description: resolveDescription(found) }
+                  : {}),
+              };
+            }
+          } catch {
+            // abaikan jika endpoint list gagal
+          }
+        }
+
         if (!active) return;
-        const data = res.data?.data ?? res.data ?? null;
         setProject(data);
         if (data?.title) {
           document.title = `${data.title} — Ahmad Duwi Setianto`;
         }
-      })
-      .catch(() => {
-        if (!active) return;
-        setProject(null);
-      })
-      .finally(() => {
+      } catch {
+        try {
+          const listRes = await api.get("/projects");
+          const list = Array.isArray(listRes.data?.data)
+            ? listRes.data.data
+            : Array.isArray(listRes.data)
+              ? listRes.data
+              : [];
+          const found = list.find((item) => String(item.id) === String(id)) || null;
+          if (!active) return;
+          setProject(found);
+          if (found?.title) {
+            document.title = `${found.title} — Ahmad Duwi Setianto`;
+          }
+        } catch {
+          if (!active) return;
+          setProject(null);
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    loadProject();
 
     return () => {
       active = false;
@@ -41,6 +132,17 @@ export default function ProjectDetail({ id, currentRoute }) {
     () => (project ? extractMediaUrl(project) : ""),
     [project],
   );
+
+  const summaryText = useMemo(
+    () => stripHtmlIfNeeded(resolveSummary(project)),
+    [project],
+  );
+
+  const descriptionText = useMemo(() => {
+    const desc = stripHtmlIfNeeded(resolveDescription(project));
+    if (desc) return desc;
+    return summaryText;
+  }, [project, summaryText]);
 
   const tags = useMemo(() => {
     if (!project?.tags) return [];
@@ -98,7 +200,7 @@ export default function ProjectDetail({ id, currentRoute }) {
           overflow: hidden;
           border: 1px solid rgba(255, 255, 255, 0.09);
           background: #090d13;
-          margin: 0 0 24px;
+          margin: 20px 0 24px;
         }
         .project-detail-media-box img {
           display: block;
@@ -113,11 +215,24 @@ export default function ProjectDetail({ id, currentRoute }) {
           line-height: 1.22;
           margin: 12px 0 0;
           word-break: break-word;
+          color: #f8fafc;
         }
         .project-detail-summary {
           font-size: 15px;
           line-height: 1.68;
-          margin: 10px 0 22px;
+          margin: 10px 0 0;
+          word-break: break-word;
+        }
+        .detail-section-block {
+          margin-top: 22px;
+          padding-top: 20px;
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .detail-prose {
+          color: #e2e8f0;
+          font-size: 15px;
+          line-height: 1.75;
+          white-space: pre-line;
           word-break: break-word;
         }
         .project-detail-actions {
@@ -133,14 +248,14 @@ export default function ProjectDetail({ id, currentRoute }) {
           }
           .project-detail-media-box {
             border-radius: 12px;
-            margin-bottom: 18px;
+            margin: 16px 0 18px;
           }
           .project-detail-media-box img {
             max-height: 260px;
           }
-          .project-detail-summary {
+          .project-detail-summary,
+          .detail-prose {
             font-size: 14px;
-            margin-bottom: 18px;
           }
           .project-detail-actions {
             flex-direction: column;
@@ -158,6 +273,15 @@ export default function ProjectDetail({ id, currentRoute }) {
       <main className="story-flow">
         <section className="s subpage-shell" aria-label="Detail Proyek">
           <div className="w" style={{ maxWidth: 880 }}>
+            <div style={{ marginBottom: 16 }}>
+              <a href="#/projects" className="btn sm">
+                <span className="ms" style={{ fontSize: 16 }} aria-hidden="true">
+                  arrow_back
+                </span>
+                <span>Kembali ke Proyek</span>
+              </a>
+            </div>
+
             {loading ? (
               <p className="mono mu" style={{ textAlign: "center" }}>
                 Memuat detail proyek...
@@ -182,10 +306,8 @@ export default function ProjectDetail({ id, currentRoute }) {
                     {project.category || "Proyek & Karya"}
                   </span>
                   <h1 className="project-detail-title">{project.title}</h1>
-                  {project.summary && (
-                    <p className="mu project-detail-summary">
-                      {project.summary}
-                    </p>
+                  {summaryText && summaryText !== descriptionText && (
+                    <p className="mu project-detail-summary">{summaryText}</p>
                   )}
                 </div>
 
@@ -252,22 +374,18 @@ export default function ProjectDetail({ id, currentRoute }) {
                   </div>
                 )}
 
-                {project.description && (
-                  <div className="detail-section-block">
-                    <p
-                      className="mono"
-                      style={{ color: "var(--lime)", marginBottom: 10 }}
-                    >
-                      RINGKASAN &amp; IMPLEMENTASI
-                    </p>
-                    <div
-                      className="detail-prose"
-                      style={{ wordBreak: "break-word" }}
-                    >
-                      {project.description}
-                    </div>
+                <div className="detail-section-block">
+                  <p
+                    className="mono"
+                    style={{ color: "var(--lime)", marginBottom: 10 }}
+                  >
+                    RINGKASAN &amp; IMPLEMENTASI
+                  </p>
+                  <div className="detail-prose">
+                    {descriptionText ||
+                      "Aplikasi berbasis web yang dikembangkan untuk mendukung pencatatan, pengelolaan data, dan kebutuhan operasional."}
                   </div>
-                )}
+                </div>
 
                 {tags.length > 0 && (
                   <div className="detail-section-block">
