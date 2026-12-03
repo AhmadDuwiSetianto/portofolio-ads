@@ -26,40 +26,18 @@ export const NAV_ITEMS = [
   { href: "#contact", label: "Kontak", type: "section" },
 ];
 
-const getInitialDark = () => {
-  if (typeof document === "undefined") return true;
-  const attr = document.documentElement.dataset.theme;
-  if (attr) return attr === "dark";
-  return (localStorage.getItem("theme") || "dark") === "dark";
-};
-
 export default function Navbar({
   currentRoute = "#/",
   activeSection = "#hero",
-  onThemeChange,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isDark, setIsDark] = useState(getInitialDark);
   const [lockedTarget, setLockedTarget] = useState(null);
   const unlockTimerRef = useRef(null);
   const rafScrollRef = useRef(null);
 
   useEffect(() => {
-    const syncThemeFromDom = () => {
-      const attr = document.documentElement.dataset.theme;
-      if (attr) {
-        setIsDark(attr === "dark");
-      }
-    };
-    syncThemeFromDom();
-
-    const observer = new MutationObserver(syncThemeFromDom);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-
-    return () => observer.disconnect();
+    document.documentElement.dataset.theme = "dark";
+    localStorage.setItem("theme", "dark");
   }, []);
 
   useEffect(() => {
@@ -75,14 +53,6 @@ export default function Navbar({
       if (rafScrollRef.current) cancelAnimationFrame(rafScrollRef.current);
     };
   }, [menuOpen]);
-
-  const toggleTheme = () => {
-    const next = isDark ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("theme", next);
-    setIsDark(next === "dark");
-    onThemeChange?.(next);
-  };
 
   const scrollToSection = (targetId) => {
     if (rafScrollRef.current) cancelAnimationFrame(rafScrollRef.current);
@@ -219,9 +189,9 @@ export default function Navbar({
                 goToRoute(val);
               }
             }}
-            chipColor={isDark ? "#131a27" : "#ffffff"}
+            chipColor="#131a27"
             activeColor="#c6f806"
-            textColor={isDark ? "#e2e8f0" : "#0c1017"}
+            textColor="#e2e8f0"
             activeTextColor="#0c1017"
             size="md"
             gap={8}
@@ -252,19 +222,10 @@ export default function Navbar({
           >
             <span className="ms">{menuOpen ? "close" : "menu"}</span>
           </button>
-          <button
-            type="button"
-            className="pill icon-pill"
-            id="theme"
-            aria-label={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
-            onClick={toggleTheme}
-          >
-            <span className="ms">{isDark ? "light_mode" : "dark_mode"}</span>
-          </button>
         </div>
       </header>
 
-      <div className={`mp ${menuOpen ? "o" : ""}`} aria-hidden={!menuOpen}>
+      <div className={`mp \${menuOpen ? "o" : ""}`} aria-hidden={!menuOpen}>
         {NAV_ITEMS.map((item) => (
           <a
             key={item.href}
@@ -285,4 +246,4 @@ export default function Navbar({
       </div>
     </>
   );
-}
+} 

@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import api from "../api";
+import Footer2 from "../components/Footer2";
 import Navbar from "../components/Navbar";
 import SectionAmbient from "../components/SectionAmbient";
-import SmokeCursor from "../components/SmokeCursor";
 import { extractMediaUrl } from "../utils/media";
 import "../electric-cloud-theme.css";
 
 export default function CertificatesPage({ currentRoute }) {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 860);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", "dark");
+    localStorage.setItem("theme", "dark");
     window.scrollTo({ top: 0, behavior: "instant" });
     document.title =
       "Sertifikasi & Pengembangan Kompetensi — Ahmad Duwi Setianto";
@@ -22,7 +22,14 @@ export default function CertificatesPage({ currentRoute }) {
       .get("/certificates")
       .then((res) => {
         if (!active) return;
-        setCertificates(res.data?.data || res.data || []);
+        const rows = Array.isArray(res.data?.data?.data)
+          ? res.data.data.data
+          : Array.isArray(res.data?.data)
+            ? res.data.data
+            : Array.isArray(res.data)
+              ? res.data
+              : [];
+        setCertificates(rows);
       })
       .catch(() => {
         if (!active) return;
@@ -35,12 +42,6 @@ export default function CertificatesPage({ currentRoute }) {
     return () => {
       active = false;
     };
-  }, []);
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 860);
-    window.addEventListener("resize", onResize, { passive: true });
-    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   const certCards = useMemo(
@@ -66,8 +67,7 @@ export default function CertificatesPage({ currentRoute }) {
           max-width: 100%;
           overflow-x: hidden;
         }
-        .story-flow,
-        .footer-isolated {
+        .story-flow {
           border-top: none !important;
           border-bottom: none !important;
           box-shadow: none !important;
@@ -79,6 +79,7 @@ export default function CertificatesPage({ currentRoute }) {
           overflow-y: visible !important;
           padding-top: 96px !important;
           padding-bottom: 64px !important;
+          min-height: 100svh;
         }
         @media (max-width: 860px) {
           .subpage-shell.section-ambient-wrap {
@@ -87,77 +88,28 @@ export default function CertificatesPage({ currentRoute }) {
           }
         }
 
-        .section-ambient-orb {
-          position: absolute;
-          top: 50%;
-          pointer-events: none;
-          border-radius: 9999px;
-          filter: blur(96px);
-          z-index: 0;
+        .certs-clean-grid {
+          display: grid !important;
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          gap: 18px !important;
+          margin-top: 28px !important;
+          align-items: stretch !important;
         }
-        .section-ambient-orb-left {
-          width: 400px;
-          height: 400px;
-          left: 16%;
-          transform: translate3d(-50%, -50%, 0);
-          background: radial-gradient(
-            circle,
-            rgba(132, 204, 22, 0.2) 0%,
-            rgba(198, 248, 6, 0.08) 45%,
-            transparent 74%
-          );
-        }
-        .section-ambient-orb-right {
-          width: 400px;
-          height: 400px;
-          right: 12%;
-          transform: translate3d(50%, -50%, 0);
-          background: radial-gradient(
-            circle,
-            rgba(132, 204, 22, 0.16) 0%,
-            rgba(16, 185, 129, 0.08) 46%,
-            transparent 75%
-          );
-        }
-        .section-ambient-sheen {
-          position: absolute;
-          top: -120px;
-          bottom: -120px;
-          left: 0;
-          right: 0;
-          pointer-events: none;
-          z-index: 0;
-          background: radial-gradient(
-            ellipse 78% 58% at 50% 50%,
-            rgba(132, 204, 22, 0.055) 0%,
-            rgba(16, 185, 129, 0.02) 48%,
-            transparent 82%
-          );
-        }
-        @media (max-width: 860px) {
-          .section-ambient-orb {
-            filter: blur(52px);
+        @media (max-width: 1024px) {
+          .certs-clean-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
           }
-          .section-ambient-orb-left {
-            width: 240px;
-            height: 240px;
-            left: 50%;
-            transform: translate3d(-50%, -50%, 0);
-          }
-          .section-ambient-orb-right {
-            width: 240px;
-            height: 240px;
-            right: 50%;
-            transform: translate3d(50%, -50%, 0);
+        }
+        @media (max-width: 640px) {
+          .certs-clean-grid {
+            grid-template-columns: 1fr !important;
+            gap: 14px !important;
           }
         }
 
-        .project-pro-bar {
-          display: none !important;
-        }
         .cert-page-card {
           border-radius: 18px !important;
-          background: rgba(13, 17, 23, 0.88) !important;
+          background: rgba(13, 17, 23, 0.92) !important;
           border: 1px solid rgba(255, 255, 255, 0.08) !important;
           overflow: hidden !important;
           display: flex !important;
@@ -165,13 +117,8 @@ export default function CertificatesPage({ currentRoute }) {
           justify-content: space-between !important;
           max-width: 100%;
           box-sizing: border-box;
-          transition: transform 0.25s ease, border-color 0.25s ease !important;
-        }
-        @media (min-width: 861px) {
-          .cert-page-card {
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-          }
+          transition: transform 0.22s ease, border-color 0.22s ease !important;
+          will-change: transform;
         }
         .cert-page-card:hover {
           transform: translateY(-3px) !important;
@@ -223,35 +170,7 @@ export default function CertificatesPage({ currentRoute }) {
           gap: 10px !important;
           flex-wrap: wrap !important;
         }
-
-        @media (max-width: 860px) {
-          .certs-page-grid {
-            display: flex !important;
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
-            align-items: stretch !important;
-            gap: 14px !important;
-            overflow-x: auto !important;
-            overflow-y: hidden !important;
-            scroll-snap-type: x mandatory !important;
-            -webkit-overflow-scrolling: touch !important;
-            padding-bottom: 12px !important;
-            scrollbar-width: thin !important;
-            scrollbar-color: rgba(132, 204, 22, 0.45) rgba(255, 255, 255, 0.05) !important;
-          }
-          .certs-page-grid .cert-page-card {
-            flex: 0 0 82% !important;
-            min-width: 82% !important;
-            max-width: 82% !important;
-            scroll-snap-align: start !important;
-          }
-        }
         @media (max-width: 480px) {
-          .certs-page-grid .cert-page-card {
-            flex: 0 0 86% !important;
-            min-width: 86% !important;
-            max-width: 86% !important;
-          }
           .cert-page-body {
             padding: 15px 16px 14px !important;
           }
@@ -265,7 +184,6 @@ export default function CertificatesPage({ currentRoute }) {
         }
       `}</style>
 
-      {!isMobile && <SmokeCursor />}
       <Navbar currentRoute={currentRoute} activeSection="#certificates" />
 
       <main className="story-flow">
@@ -277,6 +195,7 @@ export default function CertificatesPage({ currentRoute }) {
 
           <div className="w" style={{ position: "relative", zIndex: 1 }}>
             <div className="sec-header-center">
+              <span className="sec-kicker-pill">Sertifikasi</span>
               <h2>
                 Sertifikasi dan{" "}
                 <span className="h2-lime">Pengembangan Kompetensi</span>
@@ -294,14 +213,10 @@ export default function CertificatesPage({ currentRoute }) {
               </p>
             ) : certCards.length === 0 ? (
               <p className="mu" style={{ textAlign: "center" }}>
-                Belum ada sertifikat yang ditambahkan. Silakan tambahkan melalui{" "}
-                <a href="#/admin" style={{ color: "var(--lime)" }}>
-                  Panel Admin
-                </a>
-                .
+                Belum ada sertifikat yang ditampilkan.
               </p>
             ) : (
-              <div className="projects-bento-grid certs-page-grid">
+              <div className="certs-clean-grid">
                 {certCards.map((cert) => (
                   <article className="cert-page-card" key={cert.id}>
                     <a
@@ -317,6 +232,8 @@ export default function CertificatesPage({ currentRoute }) {
                           <img
                             src={cert.image}
                             alt={cert.title}
+                            width="640"
+                            height="400"
                             loading="lazy"
                             decoding="async"
                           />
